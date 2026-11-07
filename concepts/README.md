@@ -59,6 +59,17 @@ Ryan picked B. `trailhead-v2/` is the working draft on the local branch `trailhe
 
 The test is `_build/old-iphone.js`: it strips those features from WebKit at iPhone 8 size. It's a simulation, not a real old phone. The star's sun-ray burst is now printed in the title layer, so it rises with the star instead of staying in the fixed sky.
 
+**Testing on someone's real phone:** `_build/phone-check.html` is a page any phone can open. It runs the site's real script and opens the home page and each game page out of sight. Then it shows one list to screenshot:
+- the iOS version, browser and screen size
+- whether Reduce Motion is on
+- any script errors
+- whether fire taps arrive and the sparks move
+- whether that phone cuts off sparks that leave the fire
+- whether each page's picture, fires and trail are ready, and whether anything lies over a picture's fire
+- which newer features the phone has
+
+It's written in old-style JavaScript so it still runs where the site's script can't. It stores and sends nothing, isn't linked from the site, and asks search engines not to list it. To publish it, copy it to `phone-check/index.html` in the release, so it's at `chartingaheadgames.com/phone-check/`. `_build/phone-check-test.js <site> <out>` runs it in the old-iPhone simulation, with Reduce Motion, at small-iPhone size and in today's browsers. It also runs two made-up failures it must catch: a broken script, and a sheet lying over the home page's fire.
+
 **Browsers:** `check2.js` runs in Chromium, Firefox and WebKit (`BROWSER=firefox` or `BROWSER=webkit`). The test copies of Firefox and WebKit live in Playwright's per-user cache. WebKit stands in for Safari, which can't run on Windows. In Safari, plain Tab only reaches buttons and form fields on every site, so in WebKit the checker focuses each link and button and confirms its outline shows. A game can set its own poster height (`wide.H`, `tall.H`), layer speeds (`speeds`) and a little extra CSS (`css`) in its entry.
 
 ## When a concept is chosen
