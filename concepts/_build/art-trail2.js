@@ -13,7 +13,7 @@ function skies(W, H, bands, o = {}) {
   const paint = (cols, burstOp, starN, seed, starH) => {
     let s = `<rect width='${W}' height='${H}' fill='${cols[0][1]}'/>`;
     cols.forEach(([y, c]) => { s += `<rect y='${y}' width='${W}' height='${H - y}' fill='${c}'/>`; });
-    s += `<path d='${burstPath(W, sx, sy)}' fill='${CREAM}' opacity='${burstOp}'/>`;
+    if (burstOp) s += `<path d='${burstPath(W, sx, sy)}' fill='${CREAM}' opacity='${burstOp}'/>`;
     s += A.stars(W, starH, starN, seed);
     return svg(W, H, s);
   };
@@ -34,10 +34,11 @@ const dashSvg = list => list.map(d => `<path d='M${P(d.a)}L${P(d.b)}' stroke='${
 /* The studio poster in five layers. Nearer layers move with the page; farther ones lag behind, so the ridges slide past each other. */
 function studioLayers(c) {
   const { W, H } = c; const out = {};
-  const sk = skies(W, H, c.bands, { star: c.star, starN: c.starCount, starH: c.skyH });
+  // the sky stays put; the star's rays are printed in the star's own layer instead, so they rise with it on scroll (Ryan, 2026-11-07)
+  const sk = skies(W, H, c.bands, { star: c.star, starN: c.starCount, starH: c.skyH, burst: 0 });
   out.sky = sk.dusk; out.night = sk.night;
   // title and guiding star: the farthest layer after the sky
-  let t = A.guide(...c.star);
+  let t = `<path d='${burstPath(W, c.star[0], c.star[1])}' fill='${CREAM}' opacity='.05'/>` + A.guide(...c.star);
   c.title.forEach(x => { t += A.lettering(x.str, x.size, x.x, x.y, x); });
   const gm = c.games; t += `<path d='${textPath(A.JOST(), 'GAMES', gm.size, gm.x, gm.y, { anchor: 'middle', tracking: gm.size * .52 })}' fill='${SUN}'/>`;
   const gw = textWidth(A.JOST(), 'GAMES', gm.size, gm.size * .52) / 2 + gm.size * .9;

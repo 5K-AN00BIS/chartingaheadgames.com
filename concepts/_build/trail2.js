@@ -33,14 +33,24 @@ const camp = label => `<span class="camp"><span class="fire foot-fire" data-fire
 const POS = { phone: [824, 1240], wide: [1600, 800] };
 function posterHTML(prefix, sizes, speeds, alt, ext = 'svg') {
   const order = Object.keys(speeds), ex = k => typeof ext === 'string' ? ext : (ext && ext[k]) || 'svg';
-  return order.map(k => `<picture class="layer l-${k}" data-speed="${speeds[k]}" style="--speed:${speeds[k]}"><source media="(min-width: 900px)" srcset="${prefix}${k}-wide.${ex(k)}" width="${sizes.wide[0]}" height="${sizes.wide[1]}"><img src="${prefix}${k}-phone.${ex(k)}" width="${sizes.phone[0]}" height="${sizes.phone[1]}" alt="${k === 'title' && alt ? alt : ''}"></picture>`).join('\n      ');
+  const wide = `width="${sizes.wide[0]}" height="${sizes.wide[1]}"`, phone = `width="${sizes.phone[0]}" height="${sizes.phone[1]}"`;
+  return order.map(k => {
+    const alt_ = `alt="${k === 'title' && alt ? alt : ''}"`, f = s => `${prefix}${k}-${s}`;
+    // WebP layers carry a PNG for iPhones before iOS 14, which can't show WebP; everyone else only downloads the WebP
+    const pics = ex(k) === 'webp'
+      ? `<source media="(min-width: 900px)" type="image/webp" srcset="${f('wide.webp')}" ${wide}><source media="(min-width: 900px)" srcset="${f('wide.png')}" ${wide}><source type="image/webp" srcset="${f('phone.webp')}" ${phone}><img src="${f('phone.png')}" ${phone} ${alt_}>`
+      : `<source media="(min-width: 900px)" srcset="${f('wide.' + ex(k))}" ${wide}><img src="${f('phone.' + ex(k))}" ${phone} ${alt_}>`;
+    return `<picture class="layer l-${k}" data-speed="${speeds[k]}" style="--speed:${speeds[k]}">${pics}</picture>`;
+  }).join('\n      ');
 }
 const fireAt = (x, y, s, W, H) => { const k = s / A.FS; return { left: (x - A.FX * k) / W, top: (y - A.FY * k) / H, width: 240 * k / W }; };
 
-async function toWebp(jobs) { // store screenshots, made small enough for a phone
+async function toWebp(jobs) { // store screenshots, made small enough for a phone, plus fallbacks for older iPhones (no w/h keeps the size)
   const b = await chromium.launch(), p = await b.newPage();
+  const MIME = { '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
   for (const [src, out, w, h] of jobs) {
-    const data = await p.evaluate(async ([b64, w, h]) => { const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode(); const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h); return c.toDataURL('image/webp', .8).split(',')[1]; }, [fs.readFileSync(src).toString('base64'), w, h]);
+    const [inType, outType] = [src, out].map(f => MIME[path.extname(f)]);
+    const data = await p.evaluate(async ([b64, inType, outType, w, h]) => { const img = new Image(); img.src = `data:${inType};base64,` + b64; await img.decode(); const c = document.createElement('canvas'); c.width = w || img.naturalWidth; c.height = h || img.naturalHeight; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); return c.toDataURL(outType, outType === 'image/png' ? undefined : outType === 'image/jpeg' ? .85 : .8).split(',')[1]; }, [fs.readFileSync(src).toString('base64'), inType, outType, w, h]);
     fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, Buffer.from(data, 'base64'));
   }
   await b.close();
@@ -56,7 +66,7 @@ const CSS = `
 }
 * { box-sizing: border-box; }
 html { background: var(--night); -webkit-text-size-adjust: 100%; }
-body { margin: 0; min-height: 100vh; background: transparent; color: var(--cream); font: 400 18.5px/1.6 'Jost', 'Trebuchet MS', system-ui, sans-serif; overflow-x: clip; --hero-h: var(--h-phone, 150vw); }
+body { margin: 0; min-height: 100vh; background: transparent; color: var(--cream); font: 400 18.5px/1.6 'Jost', 'Trebuchet MS', system-ui, sans-serif; overflow-x: hidden; overflow-x: clip; --hero-h: var(--h-phone, 150vw); }
 a { color: inherit; overflow-wrap: anywhere; text-decoration-thickness: 2px; text-underline-offset: .16em; transition: color .16s ease-out, text-decoration-color .16s ease-out; }
 ::selection { background: var(--sun); color: var(--night); }
 img { max-width: 100%; }
@@ -131,7 +141,7 @@ main.game { background: none; }
 .games:not(.trail-live) .stops::before { content: ''; position: absolute; left: calc(var(--gut) / 2 - 3px); top: -24px; bottom: 0; width: 6px; border-radius: 3px; background: repeating-linear-gradient(to bottom, var(--cream) 0 10px, transparent 10px 24px); }
 .trail-svg { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; overflow: visible; z-index: 1; }
 .trail-ink { fill: none; stroke: var(--cream); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 9 13; }
-.trail-mask { fill: none; stroke: #fff; stroke-width: 60; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+.trail-mask { fill: none; stroke: #fff; stroke-width: 60; stroke-dasharray: 0 100000; }
 .hiker { position: absolute; left: 0; top: 0; z-index: 3; width: 32px; height: 48px; background: url(assets/hiker.svg) 0 0/64px 48px no-repeat; offset-anchor: 50% 94%; offset-rotate: 0deg; pointer-events: none;
   /* a thin dark edge, so the trail reads as passing behind him rather than joining onto him */
   filter: drop-shadow(1.5px 0 0 #0f3134) drop-shadow(-1.5px 0 0 #0f3134) drop-shadow(0 -1.5px 0 #0f3134); }
@@ -269,6 +279,19 @@ footer p { margin: 0; }
   footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px; max-width: none; }
 }
 @media (min-width: 1500px) { :root { --col: 1240px; } body { font-size: 20.5px; } .card h2, .policy h1, .games h2, .game-body h1 { font-size: 150px; } }
+/* Older iPhones (iOS 14 and earlier) don't know aspect-ratio. Without these sizes the poster and the fires would fold away to nothing. */
+@supports not (aspect-ratio: 1 / 1) {
+  .poster { height: var(--hero-h); }
+  .home .poster .fire, .page-game .poster .fire { height: 0; padding-bottom: calc(var(--fw-p) * 5 / 6); }
+  .page-game .poster .glow-spot { height: 0; padding-bottom: calc(var(--fw-p) / 2.4); }
+  footer .foot-fire { height: 125px; }
+  .postmark { height: 0; padding-bottom: 18.95%; }
+  @media (min-width: 900px) {
+    .home .poster .fire, .page-game .poster .fire { padding-bottom: calc(var(--fw-w) * 5 / 6); }
+    .page-game .poster .glow-spot { padding-bottom: calc(var(--fw-w) / 2.4); }
+    footer .foot-fire { height: 175px; }
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .fire::after { opacity: 0; }
@@ -377,7 +400,7 @@ function gameHTML(g, art) {
     <section class="shots" aria-labelledby="shots-title">
       <h2 id="shots-title">Screenshots</h2>
       <ul class="shot-strip" tabindex="0" aria-labelledby="shots-title">
-        ${g.shots.map(([f, cap, alt]) => `<li><figure><img src="../assets/games/${g.slug}/${f.replace('.png', '.webp')}" width="540" height="960" alt="${alt}" loading="lazy" decoding="async"><figcaption>${cap}</figcaption></figure></li>`).join('\n        ')}
+        ${g.shots.map(([f, cap, alt]) => `<li><figure><picture><source type="image/webp" srcset="../assets/games/${g.slug}/${f.replace('.png', '.webp')}"><img src="../assets/games/${g.slug}/${f.replace('.png', '.jpg')}" width="540" height="960" alt="${alt}" loading="lazy" decoding="async"></picture><figcaption>${cap}</figcaption></figure></li>`).join('\n        ')}
       </ul>
       ${back}
     </section>` : '';
@@ -440,14 +463,15 @@ function legalHTML(p) {
       art = { flat: true, speeds: { fore: 0 }, ext: R.ext, wideH: Math.round(1600 * R.wideSize[1] / R.wideSize[0]), phoneH: Math.round(824 * R.phoneSize[1] / R.phoneSize[0]) };
     } else {
       for (const [size, ly] of [['wide', wl], ['phone', pl]]) for (const k of ['sky', 'night', 'far', 'mid', 'near', 'fore', 'snow']) if (typeof ly[k] === 'string') L.save(path.join(dir, `${k}-${size}.svg`), ly[k]);
-      const ext = {}; for (const [k, f] of Object.entries(M.rasterLayers || {})) { fs.mkdirSync(dir, { recursive: true }); const e = path.extname(f.wide).slice(1); fs.copyFileSync(f.wide, path.join(dir, `${k}-wide.${e}`)); fs.copyFileSync(f.phone, path.join(dir, `${k}-phone.${e}`)); ext[k] = e; }
+      const ext = {}; for (const [k, f] of Object.entries(M.rasterLayers || {})) { fs.mkdirSync(dir, { recursive: true }); const e = path.extname(f.wide).slice(1); fs.copyFileSync(f.wide, path.join(dir, `${k}-wide.${e}`)); fs.copyFileSync(f.phone, path.join(dir, `${k}-phone.${e}`)); ext[k] = e;
+        if (e === 'webp') for (const s of ['wide', 'phone']) webp.push([f[s], path.join(dir, `${k}-${s}.png`)]); }
       if (M.cardRaster) { const e = path.extname(M.cardRaster.file).slice(1); fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(M.cardRaster.file, path.join(dir, `card.${e}`)); g._card = { file: `card.${e}`, w: M.cardRaster.w, h: M.cardRaster.h }; } else L.save(path.join(dir, 'card.svg'), M.card());
       art = { ext, speeds: M.speeds || Object.fromEntries([['far', .2], ['mid', .13], ['near', .07], ['fore', 0], ['snow', -.1]].filter(([k]) => wl[k])), wideFire: wl.fire, phoneFire: pl.fire, wideH: M.wide.H || 800, phoneH: M.tall.H || 1040 };
     }
     const e = M.edges(); L.save(path.join(dir, 'edge-band.svg'), e.band); L.save(path.join(dir, 'edge-light.svg'), e.light);
     L.save(path.join(dir, 'marker.svg'), T.marker(g.palette.band, g.palette.accent));
     if (g.plate) await crop(path.join(BRAND, g.plate), path.join(dir, 'feature.jpg'), [410, 28, 600, 450], [720, 540]);
-    for (const [f] of g.shots) webp.push([path.join(STORE, f), path.join(dir, f.replace('.png', '.webp')), 540, 960]);
+    for (const [f] of g.shots) for (const e of ['.webp', '.jpg']) webp.push([path.join(STORE, f), path.join(dir, f.replace('.png', e)), 540, 960]);
     css += gameCSS(g, art) + '\n';
     save(`${g.slug}/index.html`, gameHTML(g, art));
   }
@@ -460,7 +484,7 @@ function legalHTML(p) {
     for (const v of f.files) { const file = `${f.pkg}-${v}.woff2`; fs.copyFileSync(path.join(src, 'files', file), path.join(OUT, 'fonts', file)); const [, w, st] = v.match(/latin-(\d+)-(\w+)/); fontCss.push(`@font-face{font-family:'${f.family}';src:url(fonts/${file}) format('woff2');font-weight:${w};font-style:${st};font-display:swap}`); }
     fs.writeFileSync(path.join(OUT, 'fonts', `LICENSE-${f.pkg}.txt`), fs.readFileSync(path.join(src, 'LICENSE'), 'utf8'));
   }
-  save('style.css', `/* The Trailhead v2: one stylesheet for the whole site. */\n${fontCss.join('\n')}\n${css}`);
+  save('style.css', `/* The Trailhead v2: one stylesheet for the whole site. */\n${fontCss.join('\n')}\n${require('./old-safari').oldSafari(css)}`);
   fs.copyFileSync(path.join(__dirname, 'site.js'), path.join(OUT, 'site.js'));
   for (const f of ['assets/icon.svg', 'assets/icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
   save('index.html', homeHTML(studio));

@@ -51,6 +51,14 @@ Ryan picked B. `trailhead-v2/` is the working draft on the local branch `trailhe
 
 **Preview on your own PC and phone:** double-click `Preview the new site.cmd` (or run `node _build/preview.js`). It serves `trailhead-v2/` at `http://localhost:8848/` and at this PC's address on the home Wi-Fi, which it prints. It isn't reachable from the internet. Close the window to stop it.
 
+**Older iPhones (2026-11-07):** an older iPhone showed no poster, fires or movement, because its Safari lacks aspect-ratio, the newer media-query listener, motion paths, Web Animations and WebP. The site now has a plain fallback for each:
+- sizes in `@supports not (aspect-ratio: 1 / 1)`
+- `old-safari.js`, which adds a plain size before each `clamp()`, spells out `inset` and adds `-webkit-clip-path`
+- `addListener`, left/top for the hiker, and CSS-transition sparks in `site.js`
+- PNG and JPG copies of the WebP pictures, which newer browsers never download
+
+The test is `_build/old-iphone.js`: it strips those features from WebKit at iPhone 8 size. It's a simulation, not a real old phone. The star's sun-ray burst is now printed in the title layer, so it rises with the star instead of staying in the fixed sky.
+
 **Browsers:** `check2.js` runs in Chromium, Firefox and WebKit (`BROWSER=firefox` or `BROWSER=webkit`). The test copies of Firefox and WebKit live in Playwright's per-user cache. WebKit stands in for Safari, which can't run on Windows. In Safari, plain Tab only reaches buttons and form fields on every site, so in WebKit the checker focuses each link and button and confirms its outline shows. A game can set its own poster height (`wide.H`, `tall.H`), layer speeds (`speeds`) and a little extra CSS (`css`) in its entry.
 
 ## When a concept is chosen
