@@ -61,12 +61,13 @@ function studioLayers(c) {
   kept.forEach(d => byLayer[surface([(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2])].push(d));
   // three ridges, each carrying its part of the trail
   ['far', 'mid', 'near'].forEach((k, i) => {
-    const g = c.ridges[i], ln = lines[k]; let s = k === 'far' ? route : '';
+    const g = c.ridges[i], ln = lines[k]; let s = '';
     if (g.rim) s += `<path d='${A.ridgePoly(ln, W, H)}' fill='${g.rim}' transform='translate(3.5 -3)'/>`;
     s += `<path d='${A.ridgePoly(ln, W, H)}' fill='${g.color}'/>`;
     if (g.lit) s += A.facets(ln, g.lit, g.depth || 34, g.seed + 1, g);
     if (g.trees) s += A.forest(W, g.base + (g.treeDy ?? 10), g.trees, g.tMin, g.tMax, g.tColor || g.color, g.seed + 2, g);
     s += dashSvg(byLayer[k]);
+    if (k === 'far') s += route; // starts where the trail tops out, between the two peaks
     out[k] = svg(W, H, s);
   });
   // the ground you stand on: the start of the trail by the fire, the tent, the walker and the big pines

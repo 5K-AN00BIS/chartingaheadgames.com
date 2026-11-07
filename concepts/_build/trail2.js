@@ -32,8 +32,8 @@ const camp = label => `<span class="camp"><span class="fire foot-fire" data-fire
 /* ---------- pictures ---------- */
 const POS = { phone: [824, 1240], wide: [1600, 800] };
 function posterHTML(prefix, sizes, speeds, alt, ext = 'svg') {
-  const order = Object.keys(speeds);
-  return order.map(k => `<picture class="layer l-${k}" data-speed="${speeds[k]}" style="--speed:${speeds[k]}"><source media="(min-width: 900px)" srcset="${prefix}${k}-wide.${ext}" width="${sizes.wide[0]}" height="${sizes.wide[1]}"><img src="${prefix}${k}-phone.${ext}" width="${sizes.phone[0]}" height="${sizes.phone[1]}" alt="${k === 'title' && alt ? alt : ''}"></picture>`).join('\n      ');
+  const order = Object.keys(speeds), ex = k => typeof ext === 'string' ? ext : (ext && ext[k]) || 'svg';
+  return order.map(k => `<picture class="layer l-${k}" data-speed="${speeds[k]}" style="--speed:${speeds[k]}"><source media="(min-width: 900px)" srcset="${prefix}${k}-wide.${ex(k)}" width="${sizes.wide[0]}" height="${sizes.wide[1]}"><img src="${prefix}${k}-phone.${ex(k)}" width="${sizes.phone[0]}" height="${sizes.phone[1]}" alt="${k === 'title' && alt ? alt : ''}"></picture>`).join('\n      ');
 }
 const fireAt = (x, y, s, W, H) => { const k = s / A.FS; return { left: (x - A.FX * k) / W, top: (y - A.FY * k) / H, width: 240 * k / W }; };
 
@@ -101,8 +101,8 @@ button.fire:focus-visible { outline-offset: 2px; border-radius: 50%; }
 .fire-btn.flare { animation: flare .5s cubic-bezier(.2, .9, .3, 1.3); transform-origin: 50% 85%; }
 @keyframes flare { 30% { transform: scale(1.22); } }
 .fire-btn.glow { filter: drop-shadow(0 0 16px rgba(255, 201, 74, .95)); }
-.spark { position: absolute; left: 50%; top: 42%; width: 17px; height: 17px; pointer-events: none; background: var(--sun); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
-.spark.s1 { background: var(--cream); } .spark.s2 { background: var(--ember); }
+.spark { position: absolute; left: 50%; top: 42%; width: 17px; height: 17px; pointer-events: none; background: var(--spark-1, var(--sun)); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.spark.s1 { background: var(--spark-2, var(--cream)); } .spark.s2 { background: var(--spark-3, var(--ember)); }
 .home .poster .fire { left: var(--fx-p); top: var(--fy-p); width: var(--fw-p); }
 
 main { position: relative; background: url(assets/grain-light.png) 0 0/512px 512px, var(--night); }
@@ -132,7 +132,9 @@ main.game { background: none; }
 .trail-svg { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; overflow: visible; z-index: 1; }
 .trail-ink { fill: none; stroke: var(--cream); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 9 13; }
 .trail-mask { fill: none; stroke: #fff; stroke-width: 60; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
-.hiker { position: absolute; left: 0; top: 0; z-index: 3; width: 32px; height: 48px; background: url(assets/hiker.svg) 0 0/64px 48px no-repeat; offset-anchor: 50% 94%; offset-rotate: 0deg; pointer-events: none; }
+.hiker { position: absolute; left: 0; top: 0; z-index: 3; width: 32px; height: 48px; background: url(assets/hiker.svg) 0 0/64px 48px no-repeat; offset-anchor: 50% 94%; offset-rotate: 0deg; pointer-events: none;
+  /* a thin dark edge, so the trail reads as passing behind him rather than joining onto him */
+  filter: drop-shadow(1.5px 0 0 #0f3134) drop-shadow(-1.5px 0 0 #0f3134) drop-shadow(0 -1.5px 0 #0f3134); }
 .hiker[data-step="1"] { background-position: -32px 0; }
 .hiker[data-face="left"] { transform: scaleX(-1); }
 .stop { position: relative; margin: 0 0 54px; container-type: inline-size; }
@@ -279,11 +281,12 @@ function gameCSS(g, art) {
   return `
 /* ${g.name}${g.sample ? ' (SAMPLE, review only)' : ''} */
 .game-${g.slug} { --g-band: ${p.band}; --g-ink: ${p.ink}; --g-accent: ${p.accent}; --g-shade: ${p.shade}; --g-light: ${p.light}; --g-light-ink: ${p.lightInk}; --g-edge: url(${a}edge-band.svg); --g-edge-light: url(${a}edge-light.svg); }
-.game-${g.slug} .marker { background-image: url(${a}marker.svg); }
+.game-${g.slug} .marker { background-image: url(${a}marker.svg); }${g.sparks ? `
+.page-${g.slug} { --spark-1: ${g.sparks[0]}; --spark-2: ${g.sparks[1]}; --spark-3: ${g.sparks[2]}; }` : ''}
 .page-${g.slug} .sky-dusk { background-image: url(${a}sky-phone.svg); }
 .page-${g.slug} .sky-night { background-image: url(${a}night-phone.svg); }
 .page-${g.slug} .poster { --ar-phone: 824 / ${art.phoneH}; --ar-wide: 1600 / ${art.wideH}; ${fp ? `--fx-p: ${pct(fp.left)}; --fy-p: ${pct(fp.top)}; --fw-p: ${pct(fp.width)}; --fx-w: ${pct(fw.left)}; --fy-w: ${pct(fw.top)}; --fw-w: ${pct(fw.width)};` : ''} }
-@media (min-width: 900px) { .page-${g.slug} .sky-dusk { background-image: url(${a}sky-wide.svg); } .page-${g.slug} .sky-night { background-image: url(${a}night-wide.svg); } }${art.ext ? `
+@media (min-width: 900px) { .page-${g.slug} .sky-dusk { background-image: url(${a}sky-wide.svg); } .page-${g.slug} .sky-night { background-image: url(${a}night-wide.svg); } }${art.flat ? `
 /* a painted poster: on phones it starts below the header bar, and the band's edge only just overlaps it */
 @media (max-width: 899px) { .page-${g.slug} .poster { margin-top: 70px; } .page-${g.slug} .game-body::before { height: 40px; } }
 @media (min-width: 900px) { .page-${g.slug} .game-body::before { height: calc(var(--edge-h) * .4); } }` : ''}${g.css ? '\n' + g.css : ''}`;
@@ -387,7 +390,7 @@ function gameHTML(g, art) {
   </header>
   <main id="main" tabindex="-1" class="game">
     <div class="poster" data-poster style="view-transition-name: art-${g.slug}">
-      ${posterHTML(`../assets/games/${g.slug}/`, { phone: [824, art.phoneH], wide: [1600, art.wideH] }, art.speeds, null, art.ext)}${g.fireLabel ? `\n      <span class="fire" data-fire="${g.fireLabel}"></span>` : ''}
+      ${posterHTML(`../assets/games/${g.slug}/`, { phone: [824, art.phoneH], wide: [1600, art.wideH] }, art.speeds, null, art.ext)}${g.fireLabel ? `\n      <span class="${g.fireClass || 'fire'}" data-fire="${g.fireLabel}"></span>` : ''}
     </div>
     <div class="game-body">
       ${body}
@@ -434,11 +437,12 @@ function legalHTML(p) {
       const R = M.raster; fs.mkdirSync(dir, { recursive: true });
       fs.copyFileSync(R.wide, path.join(dir, `fore-wide.${R.ext}`)); fs.copyFileSync(R.phone, path.join(dir, `fore-phone.${R.ext}`)); fs.copyFileSync(R.card, path.join(dir, `card.${R.ext}`));
       g._card = { file: `card.${R.ext}`, w: R.cardSize[0], h: R.cardSize[1] };
-      art = { speeds: { fore: 0 }, ext: R.ext, wideH: Math.round(1600 * R.wideSize[1] / R.wideSize[0]), phoneH: Math.round(824 * R.phoneSize[1] / R.phoneSize[0]) };
+      art = { flat: true, speeds: { fore: 0 }, ext: R.ext, wideH: Math.round(1600 * R.wideSize[1] / R.wideSize[0]), phoneH: Math.round(824 * R.phoneSize[1] / R.phoneSize[0]) };
     } else {
-      for (const [size, ly] of [['wide', wl], ['phone', pl]]) for (const k of ['sky', 'night', 'far', 'mid', 'near', 'fore', 'snow']) if (ly[k]) L.save(path.join(dir, `${k}-${size}.svg`), ly[k]);
-      L.save(path.join(dir, 'card.svg'), M.card());
-      art = { speeds: M.speeds || Object.fromEntries([['far', .2], ['mid', .13], ['near', .07], ['fore', 0], ['snow', -.1]].filter(([k]) => wl[k])), wideFire: wl.fire, phoneFire: pl.fire, wideH: M.wide.H || 800, phoneH: M.tall.H || 1040 };
+      for (const [size, ly] of [['wide', wl], ['phone', pl]]) for (const k of ['sky', 'night', 'far', 'mid', 'near', 'fore', 'snow']) if (typeof ly[k] === 'string') L.save(path.join(dir, `${k}-${size}.svg`), ly[k]);
+      const ext = {}; for (const [k, f] of Object.entries(M.rasterLayers || {})) { fs.mkdirSync(dir, { recursive: true }); const e = path.extname(f.wide).slice(1); fs.copyFileSync(f.wide, path.join(dir, `${k}-wide.${e}`)); fs.copyFileSync(f.phone, path.join(dir, `${k}-phone.${e}`)); ext[k] = e; }
+      if (M.cardRaster) { const e = path.extname(M.cardRaster.file).slice(1); fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(M.cardRaster.file, path.join(dir, `card.${e}`)); g._card = { file: `card.${e}`, w: M.cardRaster.w, h: M.cardRaster.h }; } else L.save(path.join(dir, 'card.svg'), M.card());
+      art = { ext, speeds: M.speeds || Object.fromEntries([['far', .2], ['mid', .13], ['near', .07], ['fore', 0], ['snow', -.1]].filter(([k]) => wl[k])), wideFire: wl.fire, phoneFire: pl.fire, wideH: M.wide.H || 800, phoneH: M.tall.H || 1040 };
     }
     const e = M.edges(); L.save(path.join(dir, 'edge-band.svg'), e.band); L.save(path.join(dir, 'edge-light.svg'), e.light);
     L.save(path.join(dir, 'marker.svg'), T.marker(g.palette.band, g.palette.accent));
