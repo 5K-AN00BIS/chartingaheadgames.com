@@ -6,35 +6,12 @@ const { webkit, devices } = require(process.env.PLAYWRIGHT);
 const { serve } = require('./serve');
 const ROOT = path.resolve(process.argv[2]), OUT = process.argv[3], OLD = process.env.OLD !== '0';
 fs.mkdirSync(OUT, { recursive: true });
-const oldCss = css => css
-  .replace(/@supports not \(aspect-ratio: 1 \/ 1\)/g, '@media all')
-  .replace(/@supports \(animation-timeline: scroll\(\)\)/g, '@supports (x-old-safari: none)')
-  .replace(/(^|[;{])\s*[-a-z]+\s*:[^;{}]*(clamp\(|cqi|aspect-ratio)[^;{}]*(?=[;}])/g, '$1')
-  .replace(/(^|[;{])\s*aspect-ratio\s*:[^;{}]*(?=[;}])/g, '$1')
-  .replace(/(^|[;{])\s*overflow-x:\s*clip\s*(?=[;}])/g, '$1')
-  .replace(/(^|[;{])\s*(inset|clip-path|offset-[a-z]+|container-type)\s*:[^;{}]*(?=[;}])/g, '$1');
+const { simulateOldSafari } = require('./old-safari-sim');
 (async () => {
   const srv = await serve(ROOT);
   const b = await webkit.launch();
   const ctx = await b.newContext({ ...devices['iPhone 8'] });
-  if (OLD) {
-    await ctx.addInitScript(() => {
-      const orig = CSS.supports.bind(CSS);
-      CSS.supports = (a, v) => /offset-path|aspect-ratio|animation-timeline|container/.test(a + ' ' + (v || '')) ? false : (v === undefined ? orig(a) : orig(a, v));
-      Object.defineProperty(MediaQueryList.prototype, 'addEventListener', { value: undefined, configurable: true });
-      Element.prototype.animate = undefined;
-    });
-    await ctx.route('**/*', async r => {
-      const u = r.request().url();
-      if (u.endsWith('.webp')) return r.abort();
-      if (u.endsWith('.css') || u.endsWith('/') || u.endsWith('.html')) {
-        const res = await r.fetch(); let t = await res.text();
-        t = u.endsWith('.css') ? oldCss(t) : t.replace(/<source[^>]*type="image\/webp"[^>]*>/g, '');
-        return r.fulfill({ response: res, body: t });
-      }
-      return r.continue();
-    });
-  }
+  if (OLD) await simulateOldSafari(ctx);
   const tag = OLD ? 'old' : 'new';
   for (const pg of ['/', '/leviathan-keeper/', '/emberstead/']) {
     const p = await ctx.newPage(); const errs = [], webp = [];
