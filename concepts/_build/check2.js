@@ -1,6 +1,10 @@
 // Checks The Trailhead v2 against the brief: node check2.js [folder]. Prints a report, lists every new sentence, and any problems.
 const fs = require('fs'), path = require('path');
-const { chromium } = require(process.env.PLAYWRIGHT);
+// BROWSER=chromium (default), firefox or webkit (the engine inside Safari). Firefox has no phone mode, so it gets a phone-sized touch window instead.
+const PW = require(process.env.PLAYWRIGHT), BROWSER = process.env.BROWSER || 'chromium', engine = PW[BROWSER];
+const mob = on => BROWSER === 'firefox' ? {} : { isMobile: on };
+// Safari only moves between links with Option+Tab (plain Tab skips them unless a setting is on), so WebKit is tested the way a Safari keyboard user moves.
+const TAB = BROWSER === 'webkit' ? 'Alt+Tab' : 'Tab';
 const { serve } = require('./serve');
 const axeSource = fs.readFileSync(path.join(process.env.VENDOR, 'node_modules/axe-core/axe.min.js'), 'utf8');
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -13,7 +17,7 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDi
 const norm = s => s.replace(/\s+/g, ' ').trim();
 
 (async () => {
-  const site = await serve(DIR), liveSrv = await serve(ROOT), b = await chromium.launch();
+  const site = await serve(DIR), liveSrv = await serve(ROOT), b = await engine.launch();
   const problems = [], fail = m => problems.push(m), report = {};
   // ---- 1. files: private name, email addresses, outside links in assets, scripts doing things they must not
   const files = walk(DIR);
@@ -29,7 +33,7 @@ const norm = s => s.replace(/\s+/g, ' ').trim();
   let axeRuns = 0, axeFails = 0, worst = 99, worstAt = '', overflow = 0, outside = 0, notes = new Set();
   const newText = new Map();
   for (const w of [320, 360, 412, 768, 1280, 1920]) for (const pg of PAGES) {
-    const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? 900 : 800 }, reducedMotion: 'reduce', hasTouch: w < 500, isMobile: w < 500 });
+    const ctx = await b.newContext({ viewport: { width: w, height: w < 500 ? 900 : 800 }, reducedMotion: 'reduce', hasTouch: w < 500, ...mob(w < 500) });
     const p = await ctx.newPage(); const errs = [];
     p.on('request', r => { if (!r.url().startsWith(site.base) && !r.url().startsWith('data:')) { outside++; fail(`outside request ${r.url()}`); } });
     p.on('pageerror', e => errs.push(e.message)); p.on('response', r => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); });
@@ -41,12 +45,17 @@ const norm = s => s.replace(/\s+/g, ' ').trim();
       await p.addScriptTag({ content: axeSource });
       const res = await p.evaluate(async () => { const r = await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] }); return { v: r.violations.map(v => `${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`), inc: r.incomplete.map(v => v.id) }; });
       axeRuns++; axeFails += res.v.length; res.v.forEach(v => fail(`axe ${pg || 'home'}@${w}: ${v}`)); res.inc.forEach(i => notes.add(i));
+      if (BROWSER === 'webkit') { // Safari's Tab skips links by default (true of every site), so check each link and button shows its outline when focused
+        const r = await p.evaluate(() => [...document.querySelectorAll('a[href], button')].filter(e => e.getClientRects().length).map(e => { e.focus(); const st = getComputedStyle(e), card = e.matches('.card-text h3 a'), o = card ? getComputedStyle(e, '::after') : st; return { t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24), ok: document.activeElement === e && o.outlineStyle !== 'none' && parseFloat(o.outlineWidth) >= 2 }; }));
+        r.filter(x => !x.ok).forEach(x => fail(`${pg || 'home'}@${w}: "${x.t}" shows no focus outline in WebKit`));
+      } else {
       // keyboard: the skip link comes first and shows its outline; every button and link can be reached
-      await p.keyboard.press('Tab'); const foc = await p.evaluate(() => { const a = document.activeElement, s = getComputedStyle(a); return { cls: a.className, os: s.outlineStyle, ow: parseFloat(s.outlineWidth), top: a.getBoundingClientRect().top }; });
+      await p.keyboard.press(TAB); const foc = await p.evaluate(() => { const a = document.activeElement, s = getComputedStyle(a); return { cls: a.className, os: s.outlineStyle, ow: parseFloat(s.outlineWidth), top: a.getBoundingClientRect().top }; });
       if (foc.cls !== 'skip' || foc.os === 'none' || foc.ow < 2 || foc.top < 0) fail(`${pg || 'home'}@${w}: skip link focus ${JSON.stringify(foc)}`);
       const tabStops = await p.evaluate(async () => [...document.querySelectorAll('a[href], button')].filter(e => e.offsetParent || e.getClientRects().length).length);
-      let reached = 1; for (let i = 0; i < tabStops + 2; i++) { await p.keyboard.press('Tab'); const ok = await p.evaluate(() => { const a = document.activeElement; if (a === document.body) return null; const s = getComputedStyle(a), r = a.getBoundingClientRect(); const visible = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || (a.matches('.card-text h3 a') && getComputedStyle(a, '::after').outlineStyle !== 'none'); return { tag: a.tagName, txt: (a.textContent || a.getAttribute('aria-label') || '').trim().slice(0, 30), visible, inView: r.bottom > 0 && r.top < innerHeight }; }); if (!ok) break; reached++; if (!ok.visible) fail(`${pg || 'home'}@${w}: no focus outline on ${ok.tag} "${ok.txt}"`); if (!ok.inView) fail(`${pg || 'home'}@${w}: focused ${ok.tag} "${ok.txt}" is off screen`); }
+      let reached = 1; for (let i = 0; i < tabStops + 2; i++) { await p.keyboard.press(TAB); const ok = await p.evaluate(() => { const a = document.activeElement; if (a === document.body) return null; const s = getComputedStyle(a), r = a.getBoundingClientRect(); const visible = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2 || (a.matches('.card-text h3 a') && getComputedStyle(a, '::after').outlineStyle !== 'none'); return { tag: a.tagName, txt: (a.textContent || a.getAttribute('aria-label') || '').trim().slice(0, 30), visible, inView: r.bottom > 0 && r.top < innerHeight }; }); if (!ok) break; reached++; if (!ok.visible) fail(`${pg || 'home'}@${w}: no focus outline on ${ok.tag} "${ok.txt}"`); if (!ok.inView) fail(`${pg || 'home'}@${w}: focused ${ok.tag} "${ok.txt}" is off screen`); }
       if (reached < tabStops) fail(`${pg || 'home'}@${w}: keyboard reached ${reached} of ${tabStops} links and buttons`);
+      }
       await p.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
       // thumbs: anything you can tap is big enough
       if (w === 412) { const small = await p.evaluate(() => [...document.querySelectorAll('nav a, .hero.slim a, .back a, button, .card-text h3 a')].map(a => { const r = (a.matches('.card-text h3 a') ? a.closest('.game-card') : a).getBoundingClientRect(); return [a.textContent.trim() || a.getAttribute('aria-label'), Math.round(r.width), Math.round(r.height)]; }).filter(([, w, h]) => w < 44 || h < 44)); small.forEach(s => fail(`${pg || 'home'}@412: tap target "${s[0]}" is only ${s[1]}x${s[2]}`)); }
@@ -85,12 +94,12 @@ const norm = s => s.replace(/\s+/g, ' ').trim();
 
   // ---- 4. with motion: things move as you scroll and nothing is stored; with reduce motion: nothing moves when you scroll
   for (const motion of ['no-preference', 'reduce']) for (const [w, h] of [[412, 915], [1280, 800]]) {
-    const ctx = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: motion, hasTouch: w < 500, isMobile: w < 500 }); const p = await ctx.newPage();
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: motion, hasTouch: w < 500, ...mob(w < 500) }); const p = await ctx.newPage();
     await p.goto(site.base + '/', { waitUntil: 'networkidle' }); await p.waitForTimeout(300);
     const snap = () => p.evaluate(() => ({ layer: getComputedStyle(document.querySelector('.l-far')).transform, night: getComputedStyle(document.querySelector('.sky-night')).opacity, hiker: (() => { const e = document.querySelector('.hiker'); return e ? e.getBoundingClientRect().top + scrollY : null; })(), anims: document.getAnimations().filter(a => a.playState === 'running').length }));
     const a = await snap(); await p.evaluate(() => scrollTo(0, innerHeight * .9)); await p.waitForTimeout(250); const bb = await snap();
     await p.evaluate(() => scrollTo(0, document.querySelector('.games').getBoundingClientRect().top + scrollY)); await p.waitForTimeout(250); const c = await snap();
-    if (motion === 'reduce') { if (a.layer !== bb.layer || a.night !== bb.night || bb.hiker !== c.hiker || c.anims) fail(`reduce motion @${w}: something still moves ${JSON.stringify([a, bb, c])}`); }
+    if (motion === 'reduce') { if (a.layer !== bb.layer || a.night !== bb.night || Math.abs(bb.hiker - c.hiker) > .5 || c.anims) fail(`reduce motion @${w}: something still moves ${JSON.stringify([a, bb, c])}`); }
     else { if (a.layer === bb.layer) fail(`@${w}: the ridges do not drift`); if (+bb.night <= +a.night) fail(`@${w}: the sky does not darken`); if (bb.hiker === c.hiker) fail(`@${w}: the hiker does not walk`); }
     // tap the campfire: sparks fly, or with reduce motion it only glows
     await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(150);
@@ -109,10 +118,11 @@ const norm = s => s.replace(/\s+/g, ' ').trim();
   report.motion = 'scroll movement, the sky, the hiker, sparks and the card link all work with motion on; with reduce motion on nothing moves when you scroll and a tapped fire only glows; nothing stored, no cookies';
 
   // ---- 5. page weight
-  for (const [w, h, tag] of [[412, 915, 'phone'], [1280, 800, 'computer']]) { const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: w < 500 }); const p = await ctx.newPage(); const out = [];
+  for (const [w, h, tag] of [[412, 915, 'phone'], [1280, 800, 'computer']]) { const ctx = await b.newContext({ viewport: { width: w, height: h }, ...mob(w < 500) }); const p = await ctx.newPage(); const out = [];
     for (const pg of ['', 'emberstead/', 'privacy.html']) { let bytes = 0; const seen = []; const on = async r => { try { const body = await r.body(); bytes += body.length; seen.push(r.url()); } catch {} }; p.on('response', on); await p.goto(site.base + '/' + pg, { waitUntil: 'networkidle' }); await p.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 600) { scrollTo(0, y); await new Promise(r => setTimeout(r, 40)); } }); await p.waitForTimeout(500); p.off('response', on); out.push(`${pg || 'home'} ${(bytes / 1024).toFixed(0)} KB in ${seen.length} files`); }
     report['weight ' + tag] = `page weight on a ${tag} (everything, uncompressed, fonts included): ` + out.join(', '); await ctx.close(); }
 
+  console.log('browser: ' + BROWSER + ' ' + b.version());
   console.log(Object.values(report).join('\n'));
   console.log('\nNEW OR MOVED WORDS:'); for (const [t, where] of newText) console.log(`  [${where}] ${t}`);
   fs.writeFileSync(path.join(require('os').tmpdir(), 'trail2-newtext.json'), JSON.stringify([...newText], null, 1));

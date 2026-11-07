@@ -48,7 +48,9 @@ Ryan picked B. `trailhead-v2/` is the working draft on the local branch `trailhe
 | `record2.js`, `shots2.js`, `sheets2.js` | Screen recordings, 3x stills and close-ups, and the review sheets |
 | `serve.js` | A small local server, so `/emberstead/` works as it will on GitHub Pages |
 
-Tested only in Chromium: Firefox and WebKit aren't installed for Playwright on this PC.
+**Preview on your own PC and phone:** double-click `Preview the new site.cmd` (or run `node _build/preview.js`). It serves `trailhead-v2/` at `http://localhost:8848/` and at this PC's address on the home Wi-Fi, which it prints. It isn't reachable from the internet. Close the window to stop it.
+
+**Browsers:** `check2.js` runs in Chromium, Firefox and WebKit (`BROWSER=firefox` or `BROWSER=webkit`). The test copies of Firefox and WebKit live in Playwright's per-user cache. WebKit stands in for Safari, which can't run on Windows. In Safari, plain Tab only reaches buttons and form fields on every site, so in WebKit the checker focuses each link and button and confirms its outline shows. A game can set its own poster height (`wide.H`, `tall.H`), layer speeds (`speeds`) and a little extra CSS (`css`) in its entry.
 
 ## When a concept is chosen
 

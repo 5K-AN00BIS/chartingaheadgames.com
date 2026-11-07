@@ -282,8 +282,8 @@ function gameCSS(g, art) {
 .game-${g.slug} .marker { background-image: url(${a}marker.svg); }
 .page-${g.slug} .sky-dusk { background-image: url(${a}sky-phone.svg); }
 .page-${g.slug} .sky-night { background-image: url(${a}night-phone.svg); }
-.page-${g.slug} .poster { --ar-phone: 824 / 1040; --ar-wide: 1600 / 800; ${fp ? `--fx-p: ${pct(fp.left)}; --fy-p: ${pct(fp.top)}; --fw-p: ${pct(fp.width)}; --fx-w: ${pct(fw.left)}; --fy-w: ${pct(fw.top)}; --fw-w: ${pct(fw.width)};` : ''} }
-@media (min-width: 900px) { .page-${g.slug} .sky-dusk { background-image: url(${a}sky-wide.svg); } .page-${g.slug} .sky-night { background-image: url(${a}night-wide.svg); } }`;
+.page-${g.slug} .poster { --ar-phone: 824 / ${art.phoneH}; --ar-wide: 1600 / ${art.wideH}; ${fp ? `--fx-p: ${pct(fp.left)}; --fy-p: ${pct(fp.top)}; --fw-p: ${pct(fp.width)}; --fx-w: ${pct(fw.left)}; --fy-w: ${pct(fw.top)}; --fw-w: ${pct(fw.width)};` : ''} }
+@media (min-width: 900px) { .page-${g.slug} .sky-dusk { background-image: url(${a}sky-wide.svg); } .page-${g.slug} .sky-night { background-image: url(${a}night-wide.svg); } }${g.css ? '\n' + g.css : ''}`;
 }
 
 /* ---------- pages ---------- */
@@ -376,7 +376,7 @@ function gameHTML(g, art) {
       ${back}
     </section>` : '';
   return `${head(g.title, g.description, g.theme, '../')}
-<body class="page-game page-${g.slug} game-${g.slug}" style="--h-phone: 126.21vw; --h-wide: 50vw">
+<body class="page-game page-${g.slug} game-${g.slug}" style="--h-phone: ${(art.phoneH / 8.24).toFixed(2)}vw; --h-wide: ${(art.wideH / 16).toFixed(2)}vw">
   <a class="skip" href="#main">Skip to main content</a>
   <div class="sky" aria-hidden="true"><span class="sky-dusk"></span><span class="sky-night"></span></div>
   <header class="hero slim game-bar">
@@ -384,7 +384,7 @@ function gameHTML(g, art) {
   </header>
   <main id="main" tabindex="-1" class="game">
     <div class="poster" data-poster style="view-transition-name: art-${g.slug}">
-      ${posterHTML(`../assets/games/${g.slug}/`, { phone: [824, g.phoneH || 1040], wide: [1600, 800] }, art.speeds, null)}${g.fireLabel ? `\n      <span class="fire" data-fire="${g.fireLabel}"></span>` : ''}
+      ${posterHTML(`../assets/games/${g.slug}/`, { phone: [824, art.phoneH], wide: [1600, art.wideH] }, art.speeds, null)}${g.fireLabel ? `\n      <span class="fire" data-fire="${g.fireLabel}"></span>` : ''}
     </div>
     <div class="game-body">
       ${body}
@@ -427,7 +427,7 @@ function legalHTML(p) {
     for (const [size, ly] of [['wide', wl], ['phone', pl]]) for (const k of ['sky', 'night', 'far', 'mid', 'near', 'fore', 'snow']) if (ly[k]) L.save(path.join(dir, `${k}-${size}.svg`), ly[k]);
     L.save(path.join(dir, 'card.svg'), M.card()); const e = M.edges(); L.save(path.join(dir, 'edge-band.svg'), e.band); L.save(path.join(dir, 'edge-light.svg'), e.light);
     L.save(path.join(dir, 'marker.svg'), T.marker(g.palette.band, g.palette.accent));
-    const art = { speeds: Object.fromEntries([['far', .2], ['mid', .13], ['near', .07], ['fore', 0], ['snow', -.1]].filter(([k]) => wl[k])), wideFire: wl.fire, phoneFire: pl.fire };
+    const art = { speeds: M.speeds || Object.fromEntries([['far', .2], ['mid', .13], ['near', .07], ['fore', 0], ['snow', -.1]].filter(([k]) => wl[k])), wideFire: wl.fire, phoneFire: pl.fire, wideH: M.wide.H || 800, phoneH: M.tall.H || 1040 };
     if (g.plate) await crop(path.join(BRAND, g.plate), path.join(dir, 'feature.jpg'), [410, 28, 600, 450], [720, 540]);
     for (const [f] of g.shots) webp.push([path.join(STORE, f), path.join(dir, f.replace('.png', '.webp')), 540, 960]);
     css += gameCSS(g, art) + '\n';
