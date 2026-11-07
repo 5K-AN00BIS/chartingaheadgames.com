@@ -26,4 +26,27 @@ module.exports = [
       ['06-lake.png', 'Fish the frozen lake', 'The frozen lake with fishing holes and wooden docks, where a fisher works and the leader hauls a stack of fish.'],
     ],
   },
+  {
+    slug: 'leviathan-keeper',
+    name: 'Leviathan Keeper',
+    art: './games/leviathan-keeper-art',
+    tag: 'In development',
+    line: 'Climb and care for leviathans, huge living creatures. Heal one and it glows again.',
+    status: null,
+    // Ryan will rework this description as development continues (2026-11-07). Add screenshots to `shots` and a screenshots band appears.
+    body: [
+      'Climb and care for leviathans, huge living creatures. The first is Old Marrow, a giant turtle about a kilometre long that carries a village on its mossy shell.',
+      'Scrape away the barnacle crust and pull out the burrowing ticks. A creature you heal glows again.',
+      'Leviathan Keeper is in development.',
+    ],
+    title: 'Leviathan Keeper · Charting Ahead Games',
+    description: 'Leviathan Keeper is in development at Charting Ahead Games.',
+    fireClass: 'glow-spot',
+    fireLabel: 'Heal Old Marrow',
+    sparks: ['#66e6d8', '#d8fffa', '#35b9ae'],
+    css: require('./games/leviathan-keeper-art').css,
+    theme: '#1b1638',
+    palette: { band: '#1b1638', ink: '#eef4f4', accent: '#6fe3d6', shade: '#2f7d86', light: '#d7e2ea', lightInk: '#1b1638' },
+    shots: [],
+  },
 ];
