@@ -28,6 +28,28 @@ The scripts need four settings: `VENDOR` (a local folder holding `opentype.js`, 
 
 `check.js` runs axe at 412 and 1280 wide on all five pages, measures text contrast from real pixels (axe can't see through textures), and checks for sideways scrolling from 320 to 1920 wide, outside requests, cookies, wording, links, tap targets, the skip link and reduced motion.
 
+## The Trailhead v2 (Ryan's pick, 2026-11-07)
+
+Ryan picked B. `trailhead-v2/` is the working draft on the local branch `trailhead-v2`. It's interactive and built for several games. It is a complete site: `index.html`, one folder per game (`emberstead/`), the four legal pages, `style.css` and `site.js`.
+
+- **Without the script** every page reads, scrolls and links fully. `site.js` is a layer on top: the poster's ridges drift and the sky darkens as you scroll (browsers with CSS scroll timelines do this in CSS), the trail draws on with a walking hiker, a postmark lands on each game's card, and tapping a fire throws sparks. It stores nothing and loads nothing. With reduced motion on, nothing moves on scroll and a tapped fire only glows.
+- **Page changes** use cross-document View Transitions (`@view-transition`), so a game's picture grows into its page in Chrome-based browsers. Other browsers do an ordinary page load.
+- **Adding a game:** add an entry to `_build/games.js` (its words, colours and screenshots) and an art module in `_build/games/<slug>-art.js` exporting `layers`, `wide`, `tall`, `card` and `edges`, then rebuild. The trail stop, card, marker and page all come from those.
+- **Wording:** the home page takes its headline, About, Say hello and footer from the live `index.html`, and the Emberstead page takes the live Emberstead card word for word. The legal pages are the live files plus the script tag, crest and footer camp. Every sentence in `games.js` is shown on the site, so Ryan checks it before it goes live.
+- **The sample game** (`games-sample.js`, `games/sample-comet-post-art.js`) is made up and exists for review images only. It is built only with `SAMPLE=1`, and `trail2.js` refuses to build it anywhere inside the repo.
+
+| File | What it does |
+|---|---|
+| `trail2.js` | Builds the draft: `node trail2.js` (needs `VENDOR`, `PLAYWRIGHT`, `BRAND`, and `STORE` for the Play screenshots) |
+| `art-trail2.js` | The layered studio poster, the night sky, the hiker, markers, the empty sign and the postmark |
+| `site.js` | The script layer described above |
+| `check2.js` | axe at 412 and 1280, pixel contrast, no sideways scroll from 320 to 1920, no-JS reading and links, no storage, no outside requests, reduced motion, keyboard and tap targets, page weight, wording against the live site, and a list of new sentences |
+| `perf2.js` | Scroll smoothness in Chromium with the CPU slowed 4x and 6x, on both the CSS path and the script path |
+| `record2.js`, `shots2.js`, `sheets2.js` | Screen recordings, 3x stills and close-ups, and the review sheets |
+| `serve.js` | A small local server, so `/emberstead/` works as it will on GitHub Pages |
+
+Tested only in Chromium: Firefox and WebKit aren't installed for Playwright on this PC.
+
 ## When a concept is chosen
 
 - Build it into the site root. Don't merge this folder into `main`: GitHub Pages would publish all three concepts and the build scripts.

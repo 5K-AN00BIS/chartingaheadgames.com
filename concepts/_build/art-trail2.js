@@ -1,0 +1,77 @@
+// The Trailhead v2: the studio poster split into layers that move at different speeds, plus the small pieces the trail needs.
+const L = require('./lib');
+const A = require('./art-poster');
+const { rng, f1, polar, P, svg, star4, textPath, textWidth, smooth } = L;
+const { NIGHT, TEAL, PINE, EMBER, SUN, CREAM, RUST } = A;
+
+const mix = (a, b, t) => { const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)); const x = h(a), y = h(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const burstPath = (W, sx, sy) => { let d = ''; for (let i = 0; i < 36; i += 2) { const p1 = polar(sx, sy, W * 2, i * 10), p2 = polar(sx, sy, W * 2, i * 10 + 10); d += `M${sx} ${sy}L${P(p1)}L${P(p2)}Z`; } return d; };
+
+/* A poster's sky, printed twice: once at sunset and once after dark. The page fades from one to the other as you scroll. */
+function skies(W, H, bands, o = {}) {
+  const [sx, sy] = o.star || [W * .8, H * .15];
+  const paint = (cols, burstOp, starN, seed, starH) => {
+    let s = `<rect width='${W}' height='${H}' fill='${cols[0][1]}'/>`;
+    cols.forEach(([y, c]) => { s += `<rect y='${y}' width='${W}' height='${H - y}' fill='${c}'/>`; });
+    s += `<path d='${burstPath(W, sx, sy)}' fill='${CREAM}' opacity='${burstOp}'/>`;
+    s += A.stars(W, starH, starN, seed);
+    return svg(W, H, s);
+  };
+  const night = bands.map(([y, c], i) => [y, mix(c, o.nightInk || '#0c1828', .55 + i * .045)]);
+  const b = o.burst ?? 1;
+  return { dusk: paint(bands, .05 * b, o.starN || 200, 5, o.starH || H * .55), night: paint(night, .035 * b, (o.starN || 200) * 1.8, 6, o.nightStarH || H * .85) };
+}
+
+/* The studio poster in five layers. Nearer layers move with the page; farther ones lag behind, so the ridges slide past each other. */
+function studioLayers(c) {
+  const { W, H } = c; const out = {};
+  const sk = skies(W, H, c.bands, { star: c.star, starN: c.starCount, starH: c.skyH });
+  out.sky = sk.dusk; out.night = sk.night;
+  // title, guiding star and the ember route: the farthest layer after the sky
+  let t = '';
+  const sky = A.trailPts(c.skyRoute);
+  t += `<path d='${smooth(sky.filter((_, i) => i % 4 === 0))}' fill='none' stroke='${EMBER}' stroke-width='${c.routeW}' stroke-linecap='round'/>`;
+  const e = sky[sky.length - 1], q = sky[sky.length - 5], ang = Math.atan2(e[1] - q[1], e[0] - q[0]) * 180 / Math.PI;
+  t += `<path d='M${P(polar(e[0], e[1], c.routeW * 3.2, ang))}L${P(polar(e[0], e[1], c.routeW * 3, ang + 130))}L${P(polar(e[0], e[1], c.routeW * 3, ang - 130))}Z' fill='${EMBER}'/>`;
+  t += A.guide(...c.star);
+  c.title.forEach(x => { t += A.lettering(x.str, x.size, x.x, x.y, x); });
+  const gm = c.games; t += `<path d='${textPath(A.JOST(), 'GAMES', gm.size, gm.x, gm.y, { anchor: 'middle', tracking: gm.size * .52 })}' fill='${SUN}'/>`;
+  const gw = textWidth(A.JOST(), 'GAMES', gm.size, gm.size * .52) / 2 + gm.size * .9;
+  for (const sg of [-1, 1]) t += `<path d='${star4(gm.x + sg * gw, gm.y - gm.size * .36, gm.size * .46, gm.size * .1)}' fill='${SUN}'/><rect x='${f1(sg > 0 ? gm.x + gw + gm.size * .7 : gm.x - gw - gm.size * .7 - gm.rule)}' y='${f1(gm.y - gm.size * .4)}' width='${gm.rule}' height='${f1(gm.size * .09)}' fill='${SUN}'/>`;
+  out.title = svg(W, H, t);
+  // three ridges
+  ['far', 'mid', 'near'].forEach((k, i) => {
+    const g = c.ridges[i], line = A.ridge(W, g.base, g.amp, g.seed, g); let s = '';
+    if (g.rim) s += `<path d='${A.ridgePoly(line, W, H)}' fill='${g.rim}' transform='translate(3.5 -3)'/>`;
+    s += `<path d='${A.ridgePoly(line, W, H)}' fill='${g.color}'/>`;
+    if (g.lit) s += A.facets(line, g.lit, g.depth || 34, g.seed + 1, g);
+    if (g.trees) s += A.forest(W, g.base + (g.treeDy ?? 10), g.trees, g.tMin, g.tMax, g.tColor || g.color, g.seed + 2, g);
+    out[k] = svg(W, H, s);
+  });
+  // the ground you stand on: the trail up from the fire, the tent, the walker and the big pines
+  const g = c.ground, gl = A.ridge(W, g.base, g.amp, g.seed, { peaks: g.peaks, rounds: 2, rough: .16 });
+  let f = `<path d='${A.ridgePoly(gl, W, H)}' fill='${NIGHT}'/>` + A.trail(c.trail, c.trailO) + A.forest(W, c.frontY, c.frontN, c.frontMin, c.frontMax, NIGHT, 21, { gap: c.frontGap, jitter: 34, lit: '#24425e' });
+  f += A.tent(...c.tent) + A.fireBase(...c.fire) + A.walker(...c.walker, CREAM);
+  out.fore = svg(W, H, f);
+  return out;
+}
+
+/* The hiker who walks the trail down the page: two frames, side by side, so the legs can swap as you scroll. */
+function hiker() {
+  const fig = (ox, stride) => { const x = ox + 20, y = 56, s = 30; const legA = stride ? `M${f1(x - s * .02)} ${f1(y - s * .62)}L${f1(x - s * .36)} ${f1(y)}L${f1(x - s * .18)} ${f1(y)}L${f1(x + s * .02)} ${f1(y - s * .42)}L${f1(x + s * .24)} ${f1(y)}L${f1(x + s * .42)} ${f1(y)}L${f1(x + s * .18)} ${f1(y - s * .64)}Z` : `M${f1(x - s * .12)} ${f1(y - s * .66)}L${f1(x - s * .14)} ${f1(y)}L${f1(x + s * .04)} ${f1(y)}L${f1(x + s * .02)} ${f1(y - s * .42)}L${f1(x + s * .08)} ${f1(y)}L${f1(x + s * .26)} ${f1(y)}L${f1(x + s * .2)} ${f1(y - s * .66)}Z`;
+    return `<g fill='${CREAM}'><circle cx='${f1(x)}' cy='${f1(y - s * 1.72)}' r='${f1(s * .17)}'/><path d='M${f1(x - s * .22)} ${f1(y - s * 1.52)}L${f1(x + s * .18)} ${f1(y - s * 1.54)}L${f1(x + s * .2)} ${f1(y - s * .6)}L${f1(x - s * .16)} ${f1(y - s * .6)}Z'/><path d='${legA}'/><path d='M${f1(x - s * .22)} ${f1(y - s * 1.5)}L${f1(x - s * .62)} ${f1(y - s * 1.38)}L${f1(x - s * .64)} ${f1(y - s * .9)}L${f1(x - s * .22)} ${f1(y - s * .84)}Z'/><path d='M${f1(x - s * .52)} ${f1(y - s * 1.48)}h${f1(s * .2)}v${f1(-s * .12)}h${f1(-s * .2)}Z' fill='${EMBER}'/></g><path d='M${f1(x + s * (stride ? .56 : .44))} ${f1(y)}L${f1(x + s * .34)} ${f1(y - s * 1.76)}' stroke='${CREAM}' stroke-width='2.4' stroke-linecap='round'/>`; };
+  return svg(80, 60, fig(0, false) + fig(40, true));
+}
+/* A trail marker: a diamond blaze nailed to a post, in each game's own accent ink. */
+function marker(fill, ink) { return svg(44, 64, `<rect x='20' y='26' width='4.5' height='38' fill='${CREAM}'/><path d='M22 2L42 22L22 42L2 22Z' fill='${fill}'/><path d='M22 2L42 22L22 42L2 22Z' fill='none' stroke='${CREAM}' stroke-width='2.5'/><path d='${star4(22, 22, 10, 2.6)}' fill='${ink}'/>`); }
+/* The empty stop at the end of the trail: a blank sign waiting for the next game. */
+function nextSign() { return svg(140, 120, `<rect x='66' y='40' width='8' height='80' fill='${CREAM}' opacity='.9'/><path d='M14 14H112L132 34L112 54H14Z' fill='none' stroke='${CREAM}' stroke-width='3.5' stroke-dasharray='9 7' stroke-linejoin='round'/><circle cx='70' cy='34' r='3.5' fill='${CREAM}'/>`); }
+/* The postmark that lands on a game's picture when it scrolls into view: wavy cancel lines and a ringed star. */
+function postmark(ink = NIGHT) {
+  let waves = ''; for (let i = 0; i < 5; i++) { let d = `M0 ${f1(30 + i * 13)}`; for (let x = 0; x < 150; x += 20) d += `q5 -7 10 0q5 7 10 0`; waves += `<path d='${d}' fill='none' stroke='${ink}' stroke-width='3'/>`; }
+  const r = rng(12); let wear = ''; for (let i = 0; i < 70; i++) wear += `<circle cx='${f1(r() * 260)}' cy='${f1(r() * 110)}' r='${f1(.8 + r() * 2.2)}' fill='#fff'/>`;
+  const ring = `<circle cx='206' cy='56' r='44' fill='none' stroke='${ink}' stroke-width='4'/><circle cx='206' cy='56' r='35' fill='none' stroke='${ink}' stroke-width='2'/><path d='${star4(206, 56, 22, 5)}' fill='${ink}'/>` + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const [x, y] = polar(206, 56, 39.5, i * 45 + 22.5); return `<circle cx='${f1(x)}' cy='${f1(y)}' r='2' fill='${ink}'/>`; }).join('');
+  return svg(260, 112, `<mask id='w'><rect width='260' height='112' fill='#fff'/><g fill='#000'>${wear.replace(/#fff/g, '#000')}</g></mask><g mask='url(#w)' opacity='.82'>${waves}${ring}</g>`);
+}
+function sparkStar() { return svg(20, 20, `<path d='${star4(10, 10, 9.6, 2.2)}' fill='${SUN}'/>`); }
+module.exports = { studioLayers, skies, mix, hiker, marker, nextSign, postmark, sparkStar };

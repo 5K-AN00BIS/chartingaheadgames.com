@@ -173,5 +173,5 @@ function build(dir) {
   };
   for (const [k, v] of Object.entries(parts)) L.save(dir + '/' + k, v);
 }
-module.exports = { build, wide, tall, NIGHT, DUSK, TEAL, PINE, EMBER, SUN, CREAM, RUST };
+module.exports = { build, wide, tall, NIGHT, DUSK, TEAL, PINE, EMBER, SUN, CREAM, RUST, GOTHIC, JOST, SKY, ridge, ridgePoly, facets, pineTree, forest, fire, fireBase, tent, walker, guide, stars, lettering, trail, trailPts, edge, yAt, badge, bullet, bulletDark, flameA, flameB, logs, footGround, tongue, FS, FX, FY };
 if (require.main === module) build(process.argv[2]);
