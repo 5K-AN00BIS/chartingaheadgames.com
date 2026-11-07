@@ -8,7 +8,7 @@ const { chromium } = require(process.env.PLAYWRIGHT);
 const ROOT = path.resolve(__dirname, '..', '..');
 const OUT = process.env.OUT_DIR || path.join(ROOT, 'concepts', 'trailhead-v2');
 const SAMPLE = process.env.SAMPLE === '1';
-if (SAMPLE && path.resolve(OUT).startsWith(path.join(ROOT, 'concepts'))) throw new Error('The sample game must not be built inside the repo. Set OUT_DIR to a scratch folder.');
+if (SAMPLE && path.resolve(OUT).startsWith(ROOT) && !path.resolve(OUT).startsWith(path.join(ROOT, 'concepts', '_private') + path.sep)) throw new Error('The sample game must not be built where git could commit it. Use concepts/_private (ignored) or a scratch folder.');
 const BRAND = process.env.BRAND, STORE = process.env.STORE;
 if (SAMPLE && !process.env.SAMPLE_GAME) throw new Error('SAMPLE=1 needs SAMPLE_GAME, the path to the private sample game module.');
 const GAMES = require('./games').concat(SAMPLE ? [require(path.resolve(process.env.SAMPLE_GAME))] : []);
@@ -31,9 +31,9 @@ const camp = label => `<span class="camp"><span class="fire foot-fire" data-fire
 
 /* ---------- pictures ---------- */
 const POS = { phone: [824, 1240], wide: [1600, 800] };
-function posterHTML(prefix, sizes, speeds, alt) {
+function posterHTML(prefix, sizes, speeds, alt, ext = 'svg') {
   const order = Object.keys(speeds);
-  return order.map(k => `<picture class="layer l-${k}" data-speed="${speeds[k]}" style="--speed:${speeds[k]}"><source media="(min-width: 900px)" srcset="${prefix}${k}-wide.svg" width="${sizes.wide[0]}" height="${sizes.wide[1]}"><img src="${prefix}${k}-phone.svg" width="${sizes.phone[0]}" height="${sizes.phone[1]}" alt="${k === 'title' && alt ? alt : ''}"></picture>`).join('\n      ');
+  return order.map(k => `<picture class="layer l-${k}" data-speed="${speeds[k]}" style="--speed:${speeds[k]}"><source media="(min-width: 900px)" srcset="${prefix}${k}-wide.${ext}" width="${sizes.wide[0]}" height="${sizes.wide[1]}"><img src="${prefix}${k}-phone.${ext}" width="${sizes.phone[0]}" height="${sizes.phone[1]}" alt="${k === 'title' && alt ? alt : ''}"></picture>`).join('\n      ');
 }
 const fireAt = (x, y, s, W, H) => { const k = s / A.FS; return { left: (x - A.FX * k) / W, top: (y - A.FY * k) / H, width: 240 * k / W }; };
 
@@ -152,7 +152,7 @@ main.game { background: none; }
 .card-text .tag { color: var(--g-accent); margin: 10px 0 10px; }
 .card-text .line { margin: 0 0 16px; font-size: 19px; line-height: 1.5; }
 .card-text .status { display: inline-block; margin: 0 14px 12px 0; padding: 5px 12px 4px; border: 2px solid var(--g-accent); color: var(--g-accent); font: 400 22px/1.15 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; }
-.go { display: inline-block; padding: 7px 38px 6px 14px; background: var(--sun); color: var(--night); font: 400 24px/1.1 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%); transition: transform .24s var(--out); }
+.go { display: inline-block; padding: 7px 38px 6px 14px; background: var(--sun); color: var(--night); font: 400 24px/1.1 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%); transition: transform .24s var(--out); pointer-events: none; /* a tap on it goes to the card's link underneath */ }
 .game-card:active { transform: scale(.975); box-shadow: 0 10px 20px -12px rgba(3, 9, 18, .8); transition-duration: .1s; }
 @media (hover: hover) and (pointer: fine) {
   .game-card:hover { transform: translateY(-5px) rotate(-.35deg); box-shadow: 0 30px 50px -18px rgba(3, 9, 18, .8); }
@@ -283,7 +283,10 @@ function gameCSS(g, art) {
 .page-${g.slug} .sky-dusk { background-image: url(${a}sky-phone.svg); }
 .page-${g.slug} .sky-night { background-image: url(${a}night-phone.svg); }
 .page-${g.slug} .poster { --ar-phone: 824 / ${art.phoneH}; --ar-wide: 1600 / ${art.wideH}; ${fp ? `--fx-p: ${pct(fp.left)}; --fy-p: ${pct(fp.top)}; --fw-p: ${pct(fp.width)}; --fx-w: ${pct(fw.left)}; --fy-w: ${pct(fw.top)}; --fw-w: ${pct(fw.width)};` : ''} }
-@media (min-width: 900px) { .page-${g.slug} .sky-dusk { background-image: url(${a}sky-wide.svg); } .page-${g.slug} .sky-night { background-image: url(${a}night-wide.svg); } }${g.css ? '\n' + g.css : ''}`;
+@media (min-width: 900px) { .page-${g.slug} .sky-dusk { background-image: url(${a}sky-wide.svg); } .page-${g.slug} .sky-night { background-image: url(${a}night-wide.svg); } }${art.ext ? `
+/* a painted poster: on phones it starts below the header bar, and the band's edge only just overlaps it */
+@media (max-width: 899px) { .page-${g.slug} .poster { margin-top: 70px; } .page-${g.slug} .game-body::before { height: 40px; } }
+@media (min-width: 900px) { .page-${g.slug} .game-body::before { height: calc(var(--edge-h) * .4); } }` : ''}${g.css ? '\n' + g.css : ''}`;
 }
 
 /* ---------- pages ---------- */
@@ -311,7 +314,7 @@ function stopHTML(g) {
   return `<li class="stop game-${g.slug}" style="--len: ${g.name.length}">
         <span class="marker" aria-hidden="true"></span>
         <article class="game-card">
-          <div class="card-art" style="view-transition-name: art-${g.slug}"><img src="assets/games/${g.slug}/card.svg" width="1360" height="570" alt="" decoding="async"><span class="postmark" aria-hidden="true"></span></div>
+          <div class="card-art" style="view-transition-name: art-${g.slug}"><img src="assets/games/${g.slug}/${g._card ? g._card.file : 'card.svg'}" width="${g._card ? g._card.w : 1360}" height="${g._card ? g._card.h : 570}" alt="" decoding="async"><span class="postmark" aria-hidden="true"></span></div>
           <div class="card-text">
             <h3 style="view-transition-name: name-${g.slug}"><a href="${g.slug}/">${g.name}</a></h3>
             <p class="tag">${g.tag}</p>
@@ -384,7 +387,7 @@ function gameHTML(g, art) {
   </header>
   <main id="main" tabindex="-1" class="game">
     <div class="poster" data-poster style="view-transition-name: art-${g.slug}">
-      ${posterHTML(`../assets/games/${g.slug}/`, { phone: [824, art.phoneH], wide: [1600, art.wideH] }, art.speeds, null)}${g.fireLabel ? `\n      <span class="fire" data-fire="${g.fireLabel}"></span>` : ''}
+      ${posterHTML(`../assets/games/${g.slug}/`, { phone: [824, art.phoneH], wide: [1600, art.wideH] }, art.speeds, null, art.ext)}${g.fireLabel ? `\n      <span class="fire" data-fire="${g.fireLabel}"></span>` : ''}
     </div>
     <div class="game-body">
       ${body}
@@ -409,7 +412,7 @@ function legalHTML(p) {
   // the studio frame: v1's ridges, crest, flames and footer, plus the new layered poster and trail pieces
   A.build(as); for (const f of ['hero-wide.svg', 'hero-phone.svg', 'sparks.svg']) fs.rmSync(path.join(as, f), { force: true });
   const studio = { wide: T.studioLayers(A.wide), phone: T.studioLayers(A.tall) };
-  for (const [size, ly] of Object.entries(studio)) for (const [k, s] of Object.entries(ly)) if (k !== 'sky' && k !== 'night') L.save(path.join(as, 'hero', `${k}-${size}.svg`), s);
+  for (const [size, ly] of Object.entries(studio)) for (const [k, s] of Object.entries(ly)) if (typeof s === 'string' && k !== 'sky' && k !== 'night') L.save(path.join(as, 'hero', `${k}-${size}.svg`), s);
   for (const [size, ly] of Object.entries(studio)) { L.save(path.join(as, `sky-${size}.svg`), ly.sky); L.save(path.join(as, `night-${size}.svg`), ly.night); }
   studio.fire = { wide: fireAt(...A.wide.fire, 1600, 800), phone: fireAt(...A.tall.fire, 824, 1240) };
   const parts = { 'hiker.svg': T.hiker(), 'marker.svg': T.marker(A.SUN, A.NIGHT), 'next.svg': T.nextSign(), 'postmark.svg': T.postmark(A.CREAM) };
@@ -424,17 +427,28 @@ function legalHTML(p) {
   const webp = [];
   for (const g of GAMES) {
     const M = typeof g.art === 'string' ? require(g.art) : g.art, dir = path.join(as, 'games', g.slug), wl = M.layers(M.wide), pl = M.layers(M.tall);
-    for (const [size, ly] of [['wide', wl], ['phone', pl]]) for (const k of ['sky', 'night', 'far', 'mid', 'near', 'fore', 'snow']) if (ly[k]) L.save(path.join(dir, `${k}-${size}.svg`), ly[k]);
-    L.save(path.join(dir, 'card.svg'), M.card()); const e = M.edges(); L.save(path.join(dir, 'edge-band.svg'), e.band); L.save(path.join(dir, 'edge-light.svg'), e.light);
+    let art;
+    if (M.raster) {
+      // a painted poster: one picture, with the fixed sky behind it drawn as usual
+      for (const [size, ly] of [['wide', wl], ['phone', pl]]) for (const k of ['sky', 'night']) if (ly[k]) L.save(path.join(dir, `${k}-${size}.svg`), ly[k]);
+      const R = M.raster; fs.mkdirSync(dir, { recursive: true });
+      fs.copyFileSync(R.wide, path.join(dir, `fore-wide.${R.ext}`)); fs.copyFileSync(R.phone, path.join(dir, `fore-phone.${R.ext}`)); fs.copyFileSync(R.card, path.join(dir, `card.${R.ext}`));
+      g._card = { file: `card.${R.ext}`, w: R.cardSize[0], h: R.cardSize[1] };
+      art = { speeds: { fore: 0 }, ext: R.ext, wideH: Math.round(1600 * R.wideSize[1] / R.wideSize[0]), phoneH: Math.round(824 * R.phoneSize[1] / R.phoneSize[0]) };
+    } else {
+      for (const [size, ly] of [['wide', wl], ['phone', pl]]) for (const k of ['sky', 'night', 'far', 'mid', 'near', 'fore', 'snow']) if (ly[k]) L.save(path.join(dir, `${k}-${size}.svg`), ly[k]);
+      L.save(path.join(dir, 'card.svg'), M.card());
+      art = { speeds: M.speeds || Object.fromEntries([['far', .2], ['mid', .13], ['near', .07], ['fore', 0], ['snow', -.1]].filter(([k]) => wl[k])), wideFire: wl.fire, phoneFire: pl.fire, wideH: M.wide.H || 800, phoneH: M.tall.H || 1040 };
+    }
+    const e = M.edges(); L.save(path.join(dir, 'edge-band.svg'), e.band); L.save(path.join(dir, 'edge-light.svg'), e.light);
     L.save(path.join(dir, 'marker.svg'), T.marker(g.palette.band, g.palette.accent));
-    const art = { speeds: M.speeds || Object.fromEntries([['far', .2], ['mid', .13], ['near', .07], ['fore', 0], ['snow', -.1]].filter(([k]) => wl[k])), wideFire: wl.fire, phoneFire: pl.fire, wideH: M.wide.H || 800, phoneH: M.tall.H || 1040 };
     if (g.plate) await crop(path.join(BRAND, g.plate), path.join(dir, 'feature.jpg'), [410, 28, 600, 450], [720, 540]);
     for (const [f] of g.shots) webp.push([path.join(STORE, f), path.join(dir, f.replace('.png', '.webp')), 540, 960]);
     css += gameCSS(g, art) + '\n';
     save(`${g.slug}/index.html`, gameHTML(g, art));
   }
   if (webp.length) await toWebp(webp);
-  if (SAMPLE) css += `\n/* SAMPLE build only */\n.sample-stamp { position: absolute; z-index: 7; left: 18px; top: 18px; padding: 4px 14px 2px; border: 4px solid #e0302a; background: #fff; color: #c41f1a; font: 400 26px/1.05 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-4deg); }\n.page-game .sample-stamp { position: relative; display: inline-block; left: auto; top: auto; margin: 14px 0 22px; }\n@media (min-width: 900px) { .game-body > .sample-stamp { float: left; clear: left; } }\n`;
+  if (SAMPLE) css += `\n/* SAMPLE build only */\n.sample-stamp { position: absolute; z-index: 7; left: 18px; top: 18px; padding: 4px 14px 2px; border: 4px solid #e0302a; background: #fff; color: #c41f1a; font: 400 26px/1.05 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-4deg); pointer-events: none; white-space: nowrap; font-size: clamp(17px, 4.6vw, 26px); }\n.page-game .sample-stamp { position: relative; display: inline-block; left: auto; top: auto; margin: 14px 0 22px; }\n@media (min-width: 900px) { .game-body > .sample-stamp { float: left; clear: left; } }\n`;
   // fonts, with their licences
   const fontCss = [];
   for (const f of [{ pkg: 'league-gothic', family: 'League Gothic', files: ['latin-400-normal'] }, { pkg: 'jost', family: 'Jost', files: ['latin-400-normal', 'latin-600-normal'] }]) {

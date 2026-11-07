@@ -22,37 +22,58 @@ function skies(W, H, bands, o = {}) {
   return { dusk: paint(bands, .05 * b, o.starN || 200, 5, o.starH || H * .55), night: paint(night, .035 * b, (o.starN || 200) * 1.8, 6, o.nightStarH || H * .85) };
 }
 
+/* The trail, dash by dash. Each dash is drawn into the layer of the ground it lies on, so when the ridges drift apart on scroll,
+   the far end of the trail slides down behind the nearer ridges with them instead of hanging in the sky (Ryan, 2026-11-07). */
+function trailDashes(pts, o = {}) {
+  const line = A.trailPts(pts), out = [], w0 = o.w0 || 8, w1 = o.w1 || 2.4, n = line.length;
+  for (let i = 0; i < n - 1;) { const t = i / n, w = w0 + (w1 - w0) * t, step = Math.max(2, Math.round((1 - t) * (o.step0 || 10) + t * 4)); out.push({ a: line[i], b: line[Math.min(n - 1, i + Math.round(step * .6))], w }); i += step; }
+  return { line, dashes: out };
+}
+const dashSvg = list => list.map(d => `<path d='M${P(d.a)}L${P(d.b)}' stroke='${CREAM}' stroke-width='${f1(d.w)}' stroke-linecap='round'/>`).join('');
+
 /* The studio poster in five layers. Nearer layers move with the page; farther ones lag behind, so the ridges slide past each other. */
 function studioLayers(c) {
   const { W, H } = c; const out = {};
   const sk = skies(W, H, c.bands, { star: c.star, starN: c.starCount, starH: c.skyH });
   out.sky = sk.dusk; out.night = sk.night;
-  // title, guiding star and the ember route: the farthest layer after the sky
-  let t = '';
-  const sky = A.trailPts(c.skyRoute);
-  t += `<path d='${smooth(sky.filter((_, i) => i % 4 === 0))}' fill='none' stroke='${EMBER}' stroke-width='${c.routeW}' stroke-linecap='round'/>`;
-  const e = sky[sky.length - 1], q = sky[sky.length - 5], ang = Math.atan2(e[1] - q[1], e[0] - q[0]) * 180 / Math.PI;
-  t += `<path d='M${P(polar(e[0], e[1], c.routeW * 3.2, ang))}L${P(polar(e[0], e[1], c.routeW * 3, ang + 130))}L${P(polar(e[0], e[1], c.routeW * 3, ang - 130))}Z' fill='${EMBER}'/>`;
-  t += A.guide(...c.star);
+  // title and guiding star: the farthest layer after the sky
+  let t = A.guide(...c.star);
   c.title.forEach(x => { t += A.lettering(x.str, x.size, x.x, x.y, x); });
   const gm = c.games; t += `<path d='${textPath(A.JOST(), 'GAMES', gm.size, gm.x, gm.y, { anchor: 'middle', tracking: gm.size * .52 })}' fill='${SUN}'/>`;
   const gw = textWidth(A.JOST(), 'GAMES', gm.size, gm.size * .52) / 2 + gm.size * .9;
   for (const sg of [-1, 1]) t += `<path d='${star4(gm.x + sg * gw, gm.y - gm.size * .36, gm.size * .46, gm.size * .1)}' fill='${SUN}'/><rect x='${f1(sg > 0 ? gm.x + gw + gm.size * .7 : gm.x - gw - gm.size * .7 - gm.rule)}' y='${f1(gm.y - gm.size * .4)}' width='${gm.rule}' height='${f1(gm.size * .09)}' fill='${SUN}'/>`;
   out.title = svg(W, H, t);
-  // three ridges
+  // the ember route rises from behind the far ridge toward the star, so it travels with that ridge
+  const sky = A.trailPts(c.skyRoute);
+  let route = `<path d='${smooth(sky.filter((_, i) => i % 4 === 0))}' fill='none' stroke='${EMBER}' stroke-width='${c.routeW}' stroke-linecap='round'/>`;
+  const e = sky[sky.length - 1], q = sky[sky.length - 5], ang = Math.atan2(e[1] - q[1], e[0] - q[0]) * 180 / Math.PI;
+  route += `<path d='M${P(polar(e[0], e[1], c.routeW * 3.2, ang))}L${P(polar(e[0], e[1], c.routeW * 3, ang + 130))}L${P(polar(e[0], e[1], c.routeW * 3, ang - 130))}Z' fill='${EMBER}'/>`;
+  // which ground each dash of the trail lies on: the nearest surface whose outline is above it
+  const lines = {}; ['far', 'mid', 'near'].forEach((k, i) => { const g = c.ridges[i]; lines[k] = A.ridge(W, g.base, g.amp, g.seed, g); });
+  const g0 = c.ground; lines.fore = A.ridge(W, g0.base, g0.amp, g0.seed, { peaks: g0.peaks, rounds: 2, rough: .16 });
+  const surface = ([x, y]) => { for (const k of ['fore', 'near', 'mid']) if (y >= A.yAt(lines[k], x) - 1) return k; return 'far'; };
+  const { line, dashes } = trailDashes(c.trail, c.trailO);
+  // the walker stands on the trail, feet on the path, with the path clear of his body
+  const sW = c.walker[2], foot = line.find(pt => pt[0] >= c.walkerX) || line[Math.floor(line.length * .2)];
+  const inBody = ([x, y]) => x > foot[0] - sW * .72 && x < foot[0] + sW * .62 && y > foot[1] - sW * 1.98 && y < foot[1] - sW * .08;
+  const kept = dashes.filter(d => !inBody(d.a) && !inBody(d.b) && !inBody([(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2]));
+  const byLayer = { far: [], mid: [], near: [], fore: [] };
+  kept.forEach(d => byLayer[surface([(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2])].push(d));
+  // three ridges, each carrying its part of the trail
   ['far', 'mid', 'near'].forEach((k, i) => {
-    const g = c.ridges[i], line = A.ridge(W, g.base, g.amp, g.seed, g); let s = '';
-    if (g.rim) s += `<path d='${A.ridgePoly(line, W, H)}' fill='${g.rim}' transform='translate(3.5 -3)'/>`;
-    s += `<path d='${A.ridgePoly(line, W, H)}' fill='${g.color}'/>`;
-    if (g.lit) s += A.facets(line, g.lit, g.depth || 34, g.seed + 1, g);
+    const g = c.ridges[i], ln = lines[k]; let s = k === 'far' ? route : '';
+    if (g.rim) s += `<path d='${A.ridgePoly(ln, W, H)}' fill='${g.rim}' transform='translate(3.5 -3)'/>`;
+    s += `<path d='${A.ridgePoly(ln, W, H)}' fill='${g.color}'/>`;
+    if (g.lit) s += A.facets(ln, g.lit, g.depth || 34, g.seed + 1, g);
     if (g.trees) s += A.forest(W, g.base + (g.treeDy ?? 10), g.trees, g.tMin, g.tMax, g.tColor || g.color, g.seed + 2, g);
+    s += dashSvg(byLayer[k]);
     out[k] = svg(W, H, s);
   });
-  // the ground you stand on: the trail up from the fire, the tent, the walker and the big pines
-  const g = c.ground, gl = A.ridge(W, g.base, g.amp, g.seed, { peaks: g.peaks, rounds: 2, rough: .16 });
-  let f = `<path d='${A.ridgePoly(gl, W, H)}' fill='${NIGHT}'/>` + A.trail(c.trail, c.trailO) + A.forest(W, c.frontY, c.frontN, c.frontMin, c.frontMax, NIGHT, 21, { gap: c.frontGap, jitter: 34, lit: '#24425e' });
-  f += A.tent(...c.tent) + A.fireBase(...c.fire) + A.walker(...c.walker, CREAM);
+  // the ground you stand on: the start of the trail by the fire, the tent, the walker and the big pines
+  let f = `<path d='${A.ridgePoly(lines.fore, W, H)}' fill='${NIGHT}'/>` + dashSvg(byLayer.fore) + A.forest(W, c.frontY, c.frontN, c.frontMin, c.frontMax, NIGHT, 21, { gap: c.frontGap, jitter: 34, lit: '#24425e' });
+  f += A.tent(...c.tent) + A.fireBase(...c.fire) + A.walker(foot[0], foot[1] + 1, sW, CREAM);
   out.fore = svg(W, H, f);
+  out.trailCount = Object.fromEntries(Object.entries(byLayer).map(([k, v]) => [k, v.length]));
   return out;
 }
 

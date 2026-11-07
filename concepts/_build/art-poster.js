@@ -107,7 +107,7 @@ const wide = {
   trail: [[398, 736], [520, 724], [664, 702], [640, 676], [700, 646], [752, 618], [720, 590], [770, 556]],
   trailO: { w0: 7, w1: 2.4, step0: 8 },
   frontY: 794, frontN: 14, frontMin: 170, frontMax: 330, frontGap: [[200, 960]],
-  tent: [266, 720, 52], fire: [372, 728, 26], walker: [596, 714, 26],
+  tent: [266, 720, 52], fire: [372, 728, 26], walker: [596, 714, 26], walkerX: 490,
   title: [{ str: 'CHARTING AHEAD', size: 182, x: 566, y: 262, depth: 10 }],
   games: { x: 566, y: 340, size: 40, rule: 190 },
 };
@@ -121,10 +121,10 @@ const tall = {
   ],
   skyRoute: [[372, 800], [486, 738], [640, 650], [752, 512], [776, 360], [730, 210]],
   ground: { base: 1016, amp: 36, seed: 44, peaks: 4 },
-  trail: [[250, 1150], [330, 1090], [420, 1032], [370, 980], [420, 930], [452, 880], [392, 842], [372, 800]],
+  trail: [[250, 1150], [340, 1144], [440, 1128], [520, 1092], [490, 1044], [430, 1008], [466, 958], [420, 910], [452, 862], [394, 830], [372, 800]],
   trailO: { w0: 7, w1: 2.4, step0: 8 },
   frontY: 1236, frontN: 8, frontMin: 210, frontMax: 360, frontGap: [[70, 720]],
-  tent: [120, 1136, 50], fire: [224, 1150, 26], walker: [392, 1064, 26],
+  tent: [120, 1136, 50], fire: [224, 1150, 26], walker: [392, 1064, 26], walkerX: 360,
   title: [{ str: 'CHARTING', size: 214, x: 30, y: 368, depth: 11, anchor: 'start' }, { str: 'AHEAD', size: 214, x: 30, y: 548, depth: 11, anchor: 'start' }],
   games: { x: 214, y: 622, size: 34, rule: 60 },
 };

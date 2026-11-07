@@ -108,7 +108,7 @@ const norm = s => s.replace(/\s+/g, ' ').trim();
     if (motion === 'reduce' ? (sp.sparks || !sp.glow) : !sp.sparks) fail(`fire tap @${w} ${motion}: ${JSON.stringify(sp)}`);
     // the game card opens the game's page
     await p.evaluate(() => scrollTo(0, document.querySelector('.game-card').getBoundingClientRect().top + scrollY - 100)); await p.waitForTimeout(150);
-    const card = p.locator('.game-card').first(); const box = await card.boundingBox(); if (w < 500) await p.touchscreen.tap(box.x + box.width * .25, box.y + box.height * .3); else await p.mouse.click(box.x + box.width * .25, box.y + box.height * .3);
+    const box = await p.locator('.game-card .go').first().boundingBox(); if (w < 500) await p.touchscreen.tap(box.x + box.width * .4, box.y + box.height / 2); else await p.mouse.click(box.x + box.width * .4, box.y + box.height / 2); // the "See the game" button
     await p.waitForURL(/emberstead\/$/, { timeout: 5000 }).catch(() => fail(`@${w} ${motion}: tapping the card did not open the game page`));
     await p.waitForTimeout(700);
     const stored = await p.evaluate(() => localStorage.length + sessionStorage.length + document.cookie.length); const cookies = (await ctx.cookies()).length;

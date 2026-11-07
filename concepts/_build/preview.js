@@ -5,6 +5,7 @@ const ROOT = path.resolve(process.argv[2] || path.join(__dirname, '..', 'trailhe
 const PORT = +(process.argv[3] || 8848);
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 http.createServer((q, s) => {
+  if (!/\.(svg|png|jpg|webp|woff2|css|js)$/.test(q.url.split('?')[0])) console.log(`${new Date().toLocaleTimeString()}  ${q.socket.remoteAddress.replace('::ffff:', '')}  ${q.url}`); // one line per page visited
   let f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0].split('#')[0]));
   if (fs.existsSync(f) && fs.statSync(f).isDirectory()) {
     if (!q.url.split('?')[0].endsWith('/')) { s.writeHead(301, { location: q.url.split('?')[0] + '/' }); return s.end(); } // like GitHub Pages: /emberstead -> /emberstead/
