@@ -4,6 +4,7 @@ const { chromium } = require(process.env.PLAYWRIGHT);
 const [S, OUT, CHECKS] = process.argv.slice(2);
 const url = p => 'file:///' + path.resolve(p).split(path.sep).join('/').split(' ').join('%20');
 const nunito = process.env.SHEET_FONT;
+const SG = require(path.resolve(process.env.SAMPLE_GAME)); // the private sample game: its name and words stay out of this file
 const base = `@font-face{font-family:Nunito;src:url('${url(nunito)}') format('woff2');font-weight:600 900}
 *{box-sizing:border-box}html,body{margin:0}body{background:#f4f0e8;color:#1f2a44;font:600 19px/1.5 Nunito,sans-serif;padding:44px 48px 48px}
 .pill{display:inline-block;background:#1f2a44;color:#fff;font-weight:900;font-size:16px;padding:5px 15px;border-radius:9px}.pill.red{background:#c41f1a}
@@ -49,11 +50,11 @@ function start(checks, closeMeta) {
     <li><b>Smooth page change:</b> on Chrome-based browsers the game’s picture grows into its page. Elsewhere it’s a normal page load.</li>
     <li><b>Tap a fire:</b> the campfires and the Emberstead furnace throw sparks. Cards press in under your thumb.</li>
     <li><b>Adding a game:</b> one new entry in the list of games, plus its art. The trail, card and page are made from that.</li></ul></div>
-  <div class="panel"><h2>The sample second game</h2><p><b style="color:#c41f1a">“Comet Post” is made up.</b> It’s a space game that exists only in these review pictures, to show the look works far from the outdoors. It’s stamped SAMPLE wherever it appears and is never built into the pages that could go live. If you’d rather the sample be Leviathan Keeper, say so.</p><p style="margin-top:10px">Its words are sample-only too: “Sample game · not real”, “A made-up space game, here only to show how a second game would sit on the trail.”, “Sample only” and “This is not a real game. It is here to show how a second game, set somewhere very different, would look on its own page.”</p></div></div>
+  <div class="panel"><h2>The sample second game</h2><p><b style="color:#c41f1a">${SG.name} is the sample.</b> ${SG.sheet.why}</p><p style="margin-top:10px"><b>Its draft words, for you to check:</b> ${[SG.tag, SG.line, ...SG.body, SG.title, SG.description].map(w => `“${w}”`).join(' · ')}</p></div></div></div>
   <div class="panel"><h2>New and moved words: please check each one</h2><table>${rows}</table></div>
   <div class="two"><div class="panel"><h2>What was checked</h2><ul>${checks.done.map(x => `<li>${x}</li>`).join('')}</ul></div>
   <div class="panel"><h2>What could not be checked</h2><ul>${checks.not.map(x => `<li>${x}</li>`).join('')}</ul></div></div>
-  <div class="panel"><h2>In this folder</h2><div class="two"><div><b>Recordings:</b> phone, computer and sample run-throughs (a white ring shows each tap; it is not part of the site)<br><b>01, 02:</b> the pages side by side, on a computer and a phone</div><div><b>03:</b> close-ups of everything new<br><b>04:</b> the sample second game, clearly marked<br><b>Full pages (3x):</b> each page on its own, for zooming in</div></div></div>`;
+  <div class="panel"><h2>In this folder</h2><div class="two"><div><b>Recordings:</b> phone and computer run-throughs, plus one with the sample game (a white ring shows each tap; it is not part of the site)<br><b>01, 02:</b> the pages side by side, on a computer and a phone</div><div><b>03:</b> close-ups of everything new<br><b>04:</b> the sample second game, marked “${SG.stamp}”<br><b>Full pages (3x):</b> each page on its own, for zooming in</div></div></div>`;
 }
 function pair(title, sub, items) {
   const cols = items.map(([f, cap, phone]) => `<figure style="grid-column: span ${phone ? 1 : 3}"><img src="${url(S + '/' + f)}"${f.startsWith('SAMPLE') ? ' class="sample"' : ''}><figcaption>${cap}</figcaption></figure>`).join('');
@@ -64,10 +65,11 @@ function close(meta) {
   return `<style>${base}.grid{columns:3;column-gap:24px;margin-top:22px}.grid figure{break-inside:avoid;margin-bottom:26px}.cap{font-size:18px;line-height:1.38;margin-top:9px}</style><span class="pill">Website concept B, version 2</span><h1>Up close: everything new</h1><p class="story">Every piece is drawn for this site in the same screen-print style, then photographed from the working pages. Moving parts were caught part-way.</p><div class="grid">${tiles}</div>`;
 }
 function sample(meta) {
-  const m = Object.fromEntries(meta.map(x => [x.name, x]));
-  return `<style>${base}.row{display:grid;grid-template-columns:3fr 1fr;gap:24px;align-items:start;margin-top:22px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px}</style>
-  <span class="pill red">SAMPLE ONLY: NOT A REAL GAME</span><h1>A second game on the trail (made up)</h1><p class="story">“Comet Post” is invented, only to show that a very different game slots into the same trail with its own colours, art and page, with no redesign. It’s built into a separate test copy and never into the pages that could go live.</p>
-  <div class="row2"><figure><img class="sample" src="${url(S + '/close-SAMPLE-card.jpg')}"><figcaption>Its stop on the trail, under Emberstead</figcaption></figure><figure><img class="sample" src="${url(S + '/close-SAMPLE-poster.jpg')}"><figcaption>The top of its own page</figcaption></figure></div>
+  return `<style>${base}.row{display:grid;grid-template-columns:3fr 1fr;gap:24px;align-items:start;margin-top:22px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:22px}.honest{background:#fff;border-left:0;border-radius:16px;padding:20px 26px;margin-top:22px;font-size:20px}</style>
+  <span class="pill red">${SG.stamp.toUpperCase()}</span><h1>${SG.name} on the trail (sample)</h1><p class="story">${SG.sheet.intro}</p>
+  <div class="honest"><h2>Does the trail hold a game this different?</h2>${SG.sheet.honest}</div>
+  <div class="row2"><figure><img class="sample" src="${url(S + '/close-SAMPLE-card.jpg')}"><figcaption>${SG.sheet.card}</figcaption></figure><figure><img class="sample" src="${url(S + '/close-SAMPLE-poster.jpg')}"><figcaption>${SG.sheet.poster}</figcaption></figure></div>
+  <div class="row"><figure><img class="sample" src="${url(S + '/SAMPLE-game-computer.jpg')}"><figcaption>Its own page, on a computer</figcaption></figure><figure><img class="sample" src="${url(S + '/SAMPLE-game-phone.jpg')}"><figcaption>On a phone</figcaption></figure></div>
   <div class="row"><figure><img class="sample" src="${url(S + '/SAMPLE-home-computer.jpg')}"><figcaption>The home page with two games, on a computer</figcaption></figure><figure><img class="sample" src="${url(S + '/SAMPLE-home-phone.jpg')}"><figcaption>On a phone</figcaption></figure></div>`;
 }
 async function render(b, html, file, width) {
@@ -83,8 +85,8 @@ async function render(b, html, file, width) {
   await render(b, pair('Home page and Emberstead’s page', 'The home page is now the studio’s trail: one short stop per game, then About and Say hello. Each game’s full details move to its own page. Shown at rest, as someone with reduced motion would see it.', [['home-computer.jpg', 'Home on a computer'], ['home-phone.jpg', 'Home on a phone', 1], ['emberstead-computer.jpg', 'Emberstead’s page on a computer'], ['emberstead-phone.jpg', 'On a phone', 1]]), path.join(OUT, '01 Home and Emberstead page.jpg'), 2400);
   await render(b, pair('A legal page', 'The legal pages keep every word. They gain the same campfire footer, and the header crest links home.', [['legal-computer.jpg', 'Refund Policy on a computer'], ['legal-phone.jpg', 'Refund Policy on a phone', 1]]), path.join(OUT, '02 Legal page.jpg'), 1500);
   await render(b, close(meta), path.join(OUT, '03 Up close.jpg'), 1800);
-  await render(b, sample(meta), path.join(OUT, '04 SAMPLE second game.jpg'), 1800);
+  await render(b, sample(meta), path.join(OUT, `04 Sample - ${SG.name}.jpg`), 1800);
   const full = path.join(OUT, 'Full pages (3x)'); fs.mkdirSync(full, { recursive: true });
-  for (const [f, n] of [['home-computer', 'Home on a computer'], ['home-phone', 'Home on a phone'], ['emberstead-computer', 'Emberstead page on a computer'], ['emberstead-phone', 'Emberstead page on a phone'], ['legal-computer', 'Refund Policy on a computer'], ['legal-phone', 'Refund Policy on a phone'], ['SAMPLE-comet-post-computer', 'SAMPLE game page on a computer'], ['SAMPLE-comet-post-phone', 'SAMPLE game page on a phone']]) fs.copyFileSync(path.join(S, f + '.jpg'), path.join(full, n + '.jpg'));
+  for (const [f, n] of [['home-computer', 'Home on a computer'], ['home-phone', 'Home on a phone'], ['emberstead-computer', 'Emberstead page on a computer'], ['emberstead-phone', 'Emberstead page on a phone'], ['legal-computer', 'Refund Policy on a computer'], ['legal-phone', 'Refund Policy on a phone'], ['SAMPLE-game-computer', `Sample - ${SG.name} page on a computer`], ['SAMPLE-game-phone', `Sample - ${SG.name} page on a phone`], ['SAMPLE-home-computer', `Sample - Home with ${SG.name} on a computer`], ['SAMPLE-home-phone', `Sample - Home with ${SG.name} on a phone`]]) fs.copyFileSync(path.join(S, f + '.jpg'), path.join(full, n + '.jpg'));
   await b.close();
 })();

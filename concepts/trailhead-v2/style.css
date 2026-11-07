@@ -144,6 +144,9 @@ main.game { background: none; }
 .shot-strip img { display: block; width: 100%; height: auto; border: 7px solid #fff; border-radius: 16px; box-shadow: 0 16px 28px -16px rgba(16, 12, 40, .65); }
 .shot-strip figcaption { margin-top: 10px; font: 400 25px/1.05 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .03em; text-transform: uppercase; }
 .back { margin: 30px 0 0; }
+.game-body .back { padding-top: 18px; }
+.game-body .back a { background: var(--sun); color: var(--night); }
+.game-body:last-child { padding-bottom: calc(var(--tree-h) + 30px); }
 .back a { display: inline-flex; align-items: center; min-height: 48px; padding: 6px 18px 5px 34px; background: var(--g-band); color: var(--g-ink); text-decoration: none; font: 400 26px/1.1 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 50%); transition: transform .24s var(--out); }
 .back a:active { transform: scale(.97); }
 @media (hover: hover) and (pointer: fine) { .back a:hover { transform: translateX(-4px); } }

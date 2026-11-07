@@ -36,7 +36,7 @@ Ryan picked B. `trailhead-v2/` is the working draft on the local branch `trailhe
 - **Page changes** use cross-document View Transitions (`@view-transition`), so a game's picture grows into its page in Chrome-based browsers. Other browsers do an ordinary page load.
 - **Adding a game:** add an entry to `_build/games.js` (its words, colours and screenshots) and an art module in `_build/games/<slug>-art.js` exporting `layers`, `wide`, `tall`, `card` and `edges`, then rebuild. The trail stop, card, marker and page all come from those.
 - **Wording:** the home page takes its headline, About, Say hello and footer from the live `index.html`, and the Emberstead page takes the live Emberstead card word for word. The legal pages are the live files plus the script tag, crest and footer camp. Every sentence in `games.js` is shown on the site, so Ryan checks it before it goes live.
-- **The sample game** (`games-sample.js`, `games/sample-comet-post-art.js`) is made up and exists for review images only. It is built only with `SAMPLE=1`, and `trail2.js` refuses to build it anywhere inside the repo.
+- **The sample game** for the review images is a private module kept in `concepts/_private/`, which `concepts/.gitignore` keeps out of git. It is built only with `SAMPLE=1 SAMPLE_GAME=<path to the module>`, and `trail2.js` refuses to build it anywhere inside the repo. `shots2.js` and `sheets2.js` read its name and words from that module, so they never appear in committed files. A game without screenshots puts its "All games" link at the end of its own band.
 
 | File | What it does |
 |---|---|

@@ -1,5 +1,6 @@
 // The Trailhead v2: builds the whole working draft. node trail2.js
-// OUT_DIR picks the folder (default concepts/trailhead-v2). SAMPLE=1 adds the made-up sample game: only ever into a scratch folder.
+// OUT_DIR picks the folder (default concepts/trailhead-v2). SAMPLE=1 with SAMPLE_GAME=<path to a private game module> adds a sample game
+// for review pictures only. It is never built inside the repo, and its module stays out of git (concepts/_private is ignored).
 const fs = require('fs'), path = require('path');
 const L = require('./lib'), A = require('./art-poster'), T = require('./art-trail2');
 const { paint, crop } = require('./raster');
@@ -9,7 +10,8 @@ const OUT = process.env.OUT_DIR || path.join(ROOT, 'concepts', 'trailhead-v2');
 const SAMPLE = process.env.SAMPLE === '1';
 if (SAMPLE && path.resolve(OUT).startsWith(path.join(ROOT, 'concepts'))) throw new Error('The sample game must not be built inside the repo. Set OUT_DIR to a scratch folder.');
 const BRAND = process.env.BRAND, STORE = process.env.STORE;
-const GAMES = require('./games').concat(SAMPLE ? [require('./games-sample')] : []);
+if (SAMPLE && !process.env.SAMPLE_GAME) throw new Error('SAMPLE=1 needs SAMPLE_GAME, the path to the private sample game module.');
+const GAMES = require('./games').concat(SAMPLE ? [require(path.resolve(process.env.SAMPLE_GAME))] : []);
 const read = p => fs.readFileSync(path.join(ROOT, p + '.html'), 'utf8');
 const save = (p, s) => { fs.mkdirSync(path.dirname(path.join(OUT, p)), { recursive: true }); fs.writeFileSync(path.join(OUT, p), s); };
 const pct = v => (v * 100).toFixed(2) + '%';
@@ -188,6 +190,9 @@ main.game { background: none; }
 .shot-strip img { display: block; width: 100%; height: auto; border: 7px solid #fff; border-radius: 16px; box-shadow: 0 16px 28px -16px rgba(16, 12, 40, .65); }
 .shot-strip figcaption { margin-top: 10px; font: 400 25px/1.05 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .03em; text-transform: uppercase; }
 .back { margin: 30px 0 0; }
+.game-body .back { padding-top: 18px; }
+.game-body .back a { background: var(--sun); color: var(--night); }
+.game-body:last-child { padding-bottom: calc(var(--tree-h) + 30px); }
 .back a { display: inline-flex; align-items: center; min-height: 48px; padding: 6px 18px 5px 34px; background: var(--g-band); color: var(--g-ink); text-decoration: none; font: 400 26px/1.1 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .04em; text-transform: uppercase; clip-path: polygon(22px 0, 100% 0, 100% 100%, 22px 100%, 0 50%); transition: transform .24s var(--out); }
 .back a:active { transform: scale(.97); }
 @media (hover: hover) and (pointer: fine) { .back a:hover { transform: translateX(-4px); } }
@@ -311,9 +316,9 @@ function stopHTML(g) {
             <h3 style="view-transition-name: name-${g.slug}"><a href="${g.slug}/">${g.name}</a></h3>
             <p class="tag">${g.tag}</p>
             <p class="line">${g.line}</p>
-            <p class="status">${g.status}</p>
+            ${g.status ? `<p class="status">${g.status}</p>` : ''}
             <span class="go" aria-hidden="true">See the game</span>
-          </div>${g.sample ? '\n          <span class="sample-stamp">Sample</span>' : ''}
+          </div>${g.sample ? `\n          <span class="sample-stamp">${g.stamp || 'Sample'}</span>` : ''}
         </article>
       </li>`;
 }
@@ -357,19 +362,19 @@ function gameHTML(g, art) {
     body = EMBER_CARD.replace(/^<section class="card">\s*/, '').replace(/\s*<\/section>$/, '').replace('<h2>Emberstead</h2>', `<h1 style="view-transition-name: name-${g.slug}">Emberstead</h1>`);
     if (g.plate) body = body.replace(/(<p class="tag">[^<]*<\/p>)/, `$1\n      <img class="plate" src="../assets/games/${g.slug}/feature.jpg" width="720" height="540" alt="">`);
   } else {
-    body = `<h1 style="view-transition-name: name-${g.slug}">${g.name}</h1>\n      <p class="tag">${g.tag}</p>\n      ${g.sample ? '<span class="sample-stamp">Sample</span>\n      ' : ''}${g.body.map(p => `<p>${p}</p>`).join('\n      ')}\n      <span class="badge">${g.status}</span>`;
+    body = `<h1 style="view-transition-name: name-${g.slug}">${g.name}</h1>\n      <p class="tag">${g.tag}</p>\n      ${g.sample ? `<span class="sample-stamp">${g.stamp || 'Sample'}</span>\n      ` : ''}${g.body.map(p => `<p>${p}</p>`).join('\n      ')}${g.status ? `\n      <span class="badge">${g.status}</span>` : ''}`;
   }
+  // A game with screenshots gets a light band for them; without, the way back sits at the end of its own band.
+  const back = `<p class="back"><a href="../#games">All games</a></p>`;
+  if (!g.shots.length) body += `\n      ${back}`;
   const shots = g.shots.length ? `
     <section class="shots" aria-labelledby="shots-title">
       <h2 id="shots-title">Screenshots</h2>
       <ul class="shot-strip" tabindex="0" aria-labelledby="shots-title">
         ${g.shots.map(([f, cap, alt]) => `<li><figure><img src="../assets/games/${g.slug}/${f.replace('.png', '.webp')}" width="540" height="960" alt="${alt}" loading="lazy" decoding="async"><figcaption>${cap}</figcaption></figure></li>`).join('\n        ')}
       </ul>
-      <p class="back"><a href="../#games">All games</a></p>
-    </section>` : `
-    <section class="shots" aria-label="${g.name}">
-      <p class="back"><a href="../#games">All games</a></p>
-    </section>`;
+      ${back}
+    </section>` : '';
   return `${head(g.title, g.description, g.theme, '../')}
 <body class="page-game page-${g.slug} game-${g.slug}" style="--h-phone: 126.21vw; --h-wide: 50vw">
   <a class="skip" href="#main">Skip to main content</a>
@@ -379,7 +384,7 @@ function gameHTML(g, art) {
   </header>
   <main id="main" tabindex="-1" class="game">
     <div class="poster" data-poster style="view-transition-name: art-${g.slug}">
-      ${posterHTML(`../assets/games/${g.slug}/`, { phone: [824, 1040], wide: [1600, 800] }, art.speeds, null)}${g.fireLabel ? `\n      <span class="fire" data-fire="${g.fireLabel}"></span>` : ''}
+      ${posterHTML(`../assets/games/${g.slug}/`, { phone: [824, g.phoneH || 1040], wide: [1600, 800] }, art.speeds, null)}${g.fireLabel ? `\n      <span class="fire" data-fire="${g.fireLabel}"></span>` : ''}
     </div>
     <div class="game-body">
       ${body}
@@ -418,7 +423,7 @@ function legalHTML(p) {
   let css = CSS + `.home .sky-dusk { background-image: url(assets/sky-phone.svg); } .home .sky-night { background-image: url(assets/night-phone.svg); }\n@media (min-width: 900px) { .home .sky-dusk { background-image: url(assets/sky-wide.svg); } .home .sky-night { background-image: url(assets/night-wide.svg); } }\n`;
   const webp = [];
   for (const g of GAMES) {
-    const M = require(g.art), dir = path.join(as, 'games', g.slug), wl = M.layers(M.wide), pl = M.layers(M.tall);
+    const M = typeof g.art === 'string' ? require(g.art) : g.art, dir = path.join(as, 'games', g.slug), wl = M.layers(M.wide), pl = M.layers(M.tall);
     for (const [size, ly] of [['wide', wl], ['phone', pl]]) for (const k of ['sky', 'night', 'far', 'mid', 'near', 'fore', 'snow']) if (ly[k]) L.save(path.join(dir, `${k}-${size}.svg`), ly[k]);
     L.save(path.join(dir, 'card.svg'), M.card()); const e = M.edges(); L.save(path.join(dir, 'edge-band.svg'), e.band); L.save(path.join(dir, 'edge-light.svg'), e.light);
     L.save(path.join(dir, 'marker.svg'), T.marker(g.palette.band, g.palette.accent));
@@ -429,7 +434,7 @@ function legalHTML(p) {
     save(`${g.slug}/index.html`, gameHTML(g, art));
   }
   if (webp.length) await toWebp(webp);
-  if (SAMPLE) css += `\n/* SAMPLE build only */\n.sample-stamp { position: absolute; z-index: 7; left: 18px; top: 18px; padding: 4px 14px 2px; border: 4px solid #e0302a; background: #fff; color: #c41f1a; font: 400 34px/1 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .1em; text-transform: uppercase; transform: rotate(-6deg); }\n.page-game .sample-stamp { position: relative; display: inline-block; left: auto; top: auto; margin: 10px 0 6px; }\n@media (min-width: 900px) { .game-body > .sample-stamp { float: left; clear: left; } }\n`;
+  if (SAMPLE) css += `\n/* SAMPLE build only */\n.sample-stamp { position: absolute; z-index: 7; left: 18px; top: 18px; padding: 4px 14px 2px; border: 4px solid #e0302a; background: #fff; color: #c41f1a; font: 400 26px/1.05 'League Gothic', 'Arial Narrow', Impact, sans-serif; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-4deg); }\n.page-game .sample-stamp { position: relative; display: inline-block; left: auto; top: auto; margin: 14px 0 22px; }\n@media (min-width: 900px) { .game-body > .sample-stamp { float: left; clear: left; } }\n`;
   // fonts, with their licences
   const fontCss = [];
   for (const f of [{ pkg: 'league-gothic', family: 'League Gothic', files: ['latin-400-normal'] }, { pkg: 'jost', family: 'Jost', files: ['latin-400-normal', 'latin-600-normal'] }]) {

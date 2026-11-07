@@ -34,7 +34,7 @@ async function press(p, mobile, sel, fx = .5, fy = .5) {
     await p.waitForLoadState('networkidle'); await p.waitForTimeout(1600);
     const body = await yOf(p, '.game-body', h * .1); await glide(p, body * .9, 2600); await p.waitForTimeout(500);
     if (mode !== 'sample') { await glide(p, 0, 1400); await p.waitForTimeout(300); await press(p, mobile, '.poster .fire-btn'); await p.waitForTimeout(1500); }
-    const shots = await yOf(p, '.shots', 40); await glide(p, shots, 2400); await p.waitForTimeout(700);
+    const shots = await yOf(p, (await p.$('.shots')) ? '.shots' : '.back', (await p.$('.shots')) ? 40 : h * .6); await glide(p, shots, 2400); await p.waitForTimeout(700);
     if (mobile && mode !== 'sample') { const s = await p.locator('.shot-strip').boundingBox(); await ring(p, s.x + s.width * .8, s.y + s.height * .4); await p.locator('.shot-strip').evaluate(e => e.scrollBy({ left: e.clientWidth * .7, behavior: 'smooth' })); await p.waitForTimeout(1100); }
     await press(p, mobile, '.back a'); await p.waitForLoadState('networkidle'); await p.waitForTimeout(1300);
     // back home: down to About, Say hello and the last fire

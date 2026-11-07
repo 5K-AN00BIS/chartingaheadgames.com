@@ -3,6 +3,7 @@ const fs = require('fs'), path = require('path');
 const { chromium } = require(process.env.PLAYWRIGHT);
 const { serve } = require('./serve');
 const [DIR, SAMPLE, OUT] = process.argv.slice(2);
+const SG = require(path.resolve(process.env.SAMPLE_GAME)); // the private sample game, for its address and captions
 fs.mkdirSync(OUT, { recursive: true });
 const eager = p => p.evaluate(async () => { document.querySelectorAll('img[loading=lazy]').forEach(i => i.loading = 'eager'); for (let y = 0; y < document.documentElement.scrollHeight; y += 500) { scrollTo(0, y); await new Promise(r => setTimeout(r, 30)); } scrollTo(0, 0); await Promise.all([...document.images].map(i => i.decode().catch(() => 0))); await document.fonts.ready; });
 const at = (p, sel, off = 0) => p.evaluate(([s, o]) => scrollTo(0, Math.max(0, document.querySelector(s).getBoundingClientRect().top + scrollY - o)), [sel, off]);
@@ -11,7 +12,7 @@ const boxOf = (p, sel, m = 0) => p.evaluate(([s, m]) => { const r = document.que
 (async () => {
   const site = await serve(path.resolve(DIR)), sample = await serve(path.resolve(SAMPLE)), b = await chromium.launch();
   // full pages at rest, 3x
-  const fulls = [[site, '', 'home'], [site, 'emberstead/', 'emberstead'], [site, 'refunds.html', 'legal'], [sample, '', 'SAMPLE-home'], [sample, 'comet-post/', 'SAMPLE-comet-post']];
+  const fulls = [[site, '', 'home'], [site, 'emberstead/', 'emberstead'], [site, 'refunds.html', 'legal'], [sample, '', 'SAMPLE-home'], [sample, SG.slug + '/', 'SAMPLE-game']];
   for (const [w, h, tag] of [[1280, 800, 'computer'], [412, 915, 'phone']]) for (const [srv, pg, name] of fulls) {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 3, isMobile: w < 500, hasTouch: w < 500, reducedMotion: 'reduce' }); const p = await ctx.newPage();
     await p.goto(srv.base + '/' + pg, { waitUntil: 'networkidle' }); await eager(p); await p.waitForTimeout(500);
@@ -62,9 +63,9 @@ const boxOf = (p, sel, m = 0) => p.evaluate(([s, m]) => { const r = document.que
   {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 4, reducedMotion: 'reduce' }); const p = await ctx.newPage();
     await p.goto(sample.base + '/', { waitUntil: 'networkidle' }); await eager(p); await at(p, '.stop:nth-child(2)', 120); await p.waitForTimeout(500);
-    await shoot(p, 'SAMPLE-card', await boxOf(p, '.stop:nth-child(2) .game-card', 24), 'SAMPLE ONLY, not a real game: a made-up space game on the same trail, with its own colours and art, to show the look works far from the outdoors.');
-    await p.goto(sample.base + '/comet-post/', { waitUntil: 'networkidle' }); await eager(p); await p.waitForTimeout(500);
-    await shoot(p, 'SAMPLE-poster', { x: 0, y: 0, width: 1280, height: 640 }, 'SAMPLE ONLY: the made-up game’s own page, a ringed planet and a mail route in space, printed in the same screen-print style.');
+    await shoot(p, 'SAMPLE-card', await boxOf(p, '.stop:nth-child(2) .game-card', 24), 'Sample: not on the live site. ' + SG.sheet.card + '.');
+    await p.goto(sample.base + '/' + SG.slug + '/', { waitUntil: 'networkidle' }); await eager(p); await p.waitForTimeout(500);
+    await shoot(p, 'SAMPLE-poster', { x: 0, y: 0, width: 1280, height: 640 }, 'Sample: not on the live site. ' + SG.sheet.poster + '.');
     await ctx.close();
   }
   fs.writeFileSync(path.join(OUT, 'close.json'), JSON.stringify(close, null, 1));
