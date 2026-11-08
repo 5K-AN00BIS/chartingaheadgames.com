@@ -37,6 +37,9 @@ const WIDE = T.WIDE;
 /* Scenery past each side of the wide posters and the band edges, in poster units (a wide poster is 1600 across). With it, the poster can
    fit the window's height on any wide screen and show more land at the sides instead of stretching (Ryan, 2026-11-07). */
 const BLEED_POSTER = 1200, BLEED_EDGE = 1600;
+// Band edges and the footer only show land past their sides on screens over 2000 wide, so those screens get -wide copies and every
+// other screen keeps the original, lighter files (a slow phone draws the wide ones three times over for nothing)
+const EDGE_FILES = ['edge-teal.svg', 'edge-cream.svg', 'edge-rust.svg', 'edge-night.svg', 'band.svg', 'foot.svg'];
 // painted layers come in three sizes, so every screen gets a picture at least as sharp as its pixels
 const SCALES = [1, 2, 3], scaled = (f, s) => s === 1 ? f : f.replace(/\.(\w+)$/, `-${s}x.$1`);
 function posterHTML(prefix, sizes, speeds, alt, ext = 'svg') {
@@ -309,6 +312,10 @@ footer p { margin: 0; }
   footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px; max-width: none; }
 }
 @media (min-width: 1500px) { :root { --col: 1240px; } body { font-size: 20.5px; } .card h2, .policy h1, .games h2, .game-body h1 { font-size: 150px; } }
+@media (min-width: 2000px) {
+  .games { --edge: url(assets/edge-teal-wide.svg); } .about { --edge: url(assets/edge-cream-wide.svg); } .hello { --edge: url(assets/edge-rust-wide.svg); }
+  .policy::before { background-image: url(assets/band-wide.svg); } footer::before { background-image: url(assets/edge-night-wide.svg); } footer .camp { background-image: url(assets/foot-wide.svg); }
+}
 /* Very wide screens (2560 and ultrawide): a wider column and bigger type, so the page doesn't shrink to a strip down the middle */
 @media (min-width: 2200px) {
   :root { --col: 1480px; --gut: 150px; } body { font-size: 22.5px; }
@@ -342,6 +349,7 @@ function gameCSS(g, art) {
   return `
 /* ${g.name}${g.sample ? ' (SAMPLE, review only)' : ''} */
 .game-${g.slug} { --g-band: ${p.band}; --g-ink: ${p.ink}; --g-accent: ${p.accent}; --g-shade: ${p.shade}; --g-light: ${p.light}; --g-light-ink: ${p.lightInk}; --g-edge: url(${a}edge-band.svg); --g-edge-light: url(${a}edge-light.svg); }
+@media (min-width: 2000px) { .game-${g.slug} { --g-edge: url(${a}edge-band-wide.svg); --g-edge-light: url(${a}edge-light-wide.svg); } }
 .game-${g.slug} .marker { background-image: url(${a}marker.svg); }${g.sparks ? `
 .page-${g.slug} { --spark-1: ${g.sparks[0]}; --spark-2: ${g.sparks[1]}; --spark-3: ${g.sparks[2]}; }` : ''}
 .page-${g.slug} .sky-dusk { background-image: url(${a}sky-phone.svg); }
@@ -474,10 +482,13 @@ function legalHTML(p) {
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true });
   const as = path.join(OUT, 'assets');
   // the studio frame: v1's ridges, crest, flames and footer, plus the new layered poster and trail pieces
-  A.setBleed(BLEED_EDGE); A.build(as); A.setBleed(0); for (const f of ['hero-wide.svg', 'hero-phone.svg', 'sparks.svg']) fs.rmSync(path.join(as, f), { force: true });
+  A.build(as); for (const f of ['hero-wide.svg', 'hero-phone.svg', 'sparks.svg']) fs.rmSync(path.join(as, f), { force: true });
   A.setBleed(BLEED_POSTER); const studio = { wide: T.studioLayers(A.wide) }; A.setBleed(0); studio.phone = T.studioLayers(A.tall);
   for (const [size, ly] of Object.entries(studio)) for (const [k, s] of Object.entries(ly)) if (typeof s === 'string' && k !== 'sky' && k !== 'night') L.save(path.join(as, 'hero', `${k}-${size}.svg`), s);
   for (const [size, ly] of Object.entries(studio)) { L.save(path.join(as, `sky-${size}.svg`), ly.sky); L.save(path.join(as, `night-${size}.svg`), ly.night); }
+  // the band edges again with land past their sides, for screens over 2000 wide (after the poster, so its lettering ids stay as they were)
+  { const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'edges-')); A.setBleed(BLEED_EDGE); A.build(tmp); A.setBleed(0);
+    for (const f of EDGE_FILES) fs.copyFileSync(path.join(tmp, f), path.join(as, f.replace('.svg', '-wide.svg'))); fs.rmSync(tmp, { recursive: true, force: true }); }
   studio.fire = { wide: fireAt(...A.wide.fire, 1600, 800), phone: fireAt(...A.tall.fire, 824, 1240) };
   const parts = { 'hiker.svg': T.hiker(), 'marker.svg': T.marker(A.SUN, A.NIGHT), 'next.svg': T.nextSign(), 'postmark.svg': T.postmark(A.CREAM) };
   for (const [k, v] of Object.entries(parts)) L.save(path.join(as, k), v);
@@ -506,7 +517,8 @@ function legalHTML(p) {
         if (M.cardRaster.file2x) { fs.copyFileSync(M.cardRaster.file2x, path.join(dir, `card-2x.${e}`)); g._card.file2x = `card-2x.${e}`; } } else L.save(path.join(dir, 'card.svg'), M.card());
       art = { ext, speeds: M.speeds || Object.fromEntries([['far', .2], ['mid', .13], ['near', .07], ['fore', 0], ['snow', -.1]].filter(([k]) => wl[k])), wideFire: wl.fire, phoneFire: pl.fire, wideH: M.wide.H || 800, phoneH: M.tall.H || 1040 };
     }
-    A.setBleed(BLEED_EDGE); const e = M.edges(); A.setBleed(0); L.save(path.join(dir, 'edge-band.svg'), e.band); L.save(path.join(dir, 'edge-light.svg'), e.light);
+    A.setBleed(BLEED_EDGE); const ew = M.edges(); A.setBleed(0); L.save(path.join(dir, 'edge-band-wide.svg'), ew.band); L.save(path.join(dir, 'edge-light-wide.svg'), ew.light);
+    const e = M.edges(); L.save(path.join(dir, 'edge-band.svg'), e.band); L.save(path.join(dir, 'edge-light.svg'), e.light);
     L.save(path.join(dir, 'marker.svg'), T.marker(g.palette.band, g.palette.accent));
     if (g.plate) await crop(path.join(BRAND, g.plate), path.join(dir, 'feature.jpg'), [410, 28, 600, 450], [720, 540]);
     if (g.plate2x) fs.copyFileSync(path.join(__dirname, g.plate2x), path.join(dir, 'feature-2x.jpg'));

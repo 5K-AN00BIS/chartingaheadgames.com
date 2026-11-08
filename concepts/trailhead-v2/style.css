@@ -240,6 +240,10 @@ footer p { margin: 0; }
   footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px; max-width: none; }
 }
 @media (min-width: 1500px) { :root { --col: 1240px; } body { font-size: 20.5px; } .card h2, .policy h1, .games h2, .game-body h1 { font-size: 150px; } }
+@media (min-width: 2000px) {
+  .games { --edge: url(assets/edge-teal-wide.svg); } .about { --edge: url(assets/edge-cream-wide.svg); } .hello { --edge: url(assets/edge-rust-wide.svg); }
+  .policy::before { background-image: url(assets/band-wide.svg); } footer::before { background-image: url(assets/edge-night-wide.svg); } footer .camp { background-image: url(assets/foot-wide.svg); }
+}
 /* Very wide screens (2560 and ultrawide): a wider column and bigger type, so the page doesn't shrink to a strip down the middle */
 @media (min-width: 2200px) {
   :root { --col: 1480px; --gut: 150px; } body { font-size: 22.5px; }
@@ -271,6 +275,7 @@ footer p { margin: 0; }
 
 /* Emberstead */
 .game-emberstead { --g-band: #221b45; --g-ink: #eef2fb; --g-accent: #ffc94a; --g-shade: #f0641e; --g-light: #eef2fb; --g-light-ink: #221b45; --g-edge: url(assets/games/emberstead/edge-band.svg); --g-edge-light: url(assets/games/emberstead/edge-light.svg); }
+@media (min-width: 2000px) { .game-emberstead { --g-edge: url(assets/games/emberstead/edge-band-wide.svg); --g-edge-light: url(assets/games/emberstead/edge-light-wide.svg); } }
 .game-emberstead .marker { background-image: url(assets/games/emberstead/marker.svg); }
 .page-emberstead .sky-dusk { background-image: url(assets/games/emberstead/sky-phone.svg); }
 .page-emberstead .sky-night { background-image: url(assets/games/emberstead/night-phone.svg); }
@@ -279,6 +284,7 @@ footer p { margin: 0; }
 
 /* Leviathan Keeper */
 .game-leviathan-keeper { --g-band: #1b1638; --g-ink: #eef4f4; --g-accent: #6fe3d6; --g-shade: #2f7d86; --g-light: #d7e2ea; --g-light-ink: #1b1638; --g-edge: url(assets/games/leviathan-keeper/edge-band.svg); --g-edge-light: url(assets/games/leviathan-keeper/edge-light.svg); }
+@media (min-width: 2000px) { .game-leviathan-keeper { --g-edge: url(assets/games/leviathan-keeper/edge-band-wide.svg); --g-edge-light: url(assets/games/leviathan-keeper/edge-light-wide.svg); } }
 .game-leviathan-keeper .marker { background-image: url(assets/games/leviathan-keeper/marker.svg); }
 .page-leviathan-keeper { --spark-1: #66e6d8; --spark-2: #d8fffa; --spark-3: #35b9ae; }
 .page-leviathan-keeper .sky-dusk { background-image: url(assets/games/leviathan-keeper/sky-phone.svg); }
