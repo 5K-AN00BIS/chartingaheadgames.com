@@ -6,15 +6,44 @@ const { rng, f1, polar, P, font, textPath, textWidth, smooth, frac, poly, densif
 const NIGHT = '#101f33', DUSK = '#1b3a52', TEAL = '#1a4f53', PINE = '#12383a', EMBER = '#d9542b', SUN = '#f3b53f', CREAM = '#f6ead0', RUST = '#96311a';
 const GOTHIC = () => font('league-gothic', 'latin-400-normal'), JOST = () => font('jost', 'latin-600-normal');
 
+/* Wide screens (Ryan, 2026-11-07): a poster layer or band edge can carry extra scenery past its left and right sides, the "bleed".
+   The middle is drawn exactly as before, from the same seeds, so the approved picture doesn't change; the sides get seeds of their own
+   and join it without a seam. A wider screen then shows more of the land instead of a stretched picture. */
+let BLEED = 0;
+const setBleed = b => { BLEED = b; }, bleed = () => BLEED;
+const sideSeed = (seed, k) => seed * 31 + k;
+// an SVG whose picture reaches BLEED units past each side of its W x H frame
+const bsvg = (w, h, body, extra = '') => BLEED ? `<svg xmlns='http://www.w3.org/2000/svg' viewBox='${-BLEED} 0 ${w + 2 * BLEED} ${h}' width='${w + 2 * BLEED}' height='${h}' ${extra}>${body}</svg>` : svg(w, h, body, extra);
+
 /* Ridgelines are cut, not drawn: a jagged line, then flat facets of a lighter ink on the slopes that face the fire. */
 function ridge(W, base, amp, seed, o = {}) {
   const r = rng(seed); const n = o.peaks || 7; const ctrl = [];
   for (let i = 0; i <= n; i++) { const x = -40 + (W + 80) * i / n + (r() - .5) * W / n * .5, up = i % 2 === 0; ctrl.push([x, base - (up ? amp * (.55 + r() * .6) : amp * (r() * .22))]); }
   const line = frac(ctrl, o.rounds ?? 3, o.rough ?? .22, r);
-  return line;
+  return BLEED ? extendRidge(line, W, base, amp, seed, o) : line;
 }
-function ridgePoly(line, W, H) { return poly(line.concat([[W + 60, H + 40], [-60, H + 40]])); }
+// the same rise-and-fall rhythm carried on outward from both ends of a ridge; c0 and c1 mark where the original line sits in the result
+function extendRidge(line, W, base, amp, seed, o) {
+  const n = o.peaks || 7, sp = (W + 80) / n;
+  const side = dir => {
+    const r = rng(sideSeed(seed, dir < 0 ? 7001 : 7002)), end = dir < 0 ? line[0] : line[line.length - 1], ctrl = [end];
+    for (let i = 1; ; i++) {
+      const idx = dir < 0 ? -i : n + i, up = ((idx % 2) + 2) % 2 === 0, x = end[0] + dir * sp * i + (r() - .5) * sp * .5;
+      ctrl.push([x, base - (up ? amp * (.55 + r() * .6) : amp * (r() * .22))]);
+      if (dir < 0 ? x < -BLEED - 80 : x > W + BLEED + 80) break;
+    }
+    return frac(dir < 0 ? ctrl.reverse() : ctrl, o.rounds ?? 3, o.rough ?? .22, r);
+  };
+  const left = side(-1), right = side(1), out = left.slice(0, -1).concat(line, right.slice(1));
+  out.c0 = left.length - 1; out.c1 = out.c0 + line.length;
+  return out;
+}
+function ridgePoly(line, W, H) {
+  if (line.c0 === undefined) return poly(line.concat([[W + 60, H + 40], [-60, H + 40]]));
+  return poly(line.concat([[line[line.length - 1][0] + 20, H + 40], [line[0][0] - 20, H + 40]]));
+}
 function facets(line, color, depth, seed, o = {}) { // lit planes: small triangles hanging off each rising slope
+  if (line.c0 !== undefined) return facets(line.slice(0, line.c0 + 1), color, depth, sideSeed(seed, 7101), o) + facets(line.slice(line.c0, line.c1), color, depth, seed, o) + facets(line.slice(line.c1 - 1), color, depth, sideSeed(seed, 7102), o);
   const r = rng(seed); let d = '';
   for (let i = 1; i < line.length - 1; i++) {
     const a = line[i - 1], b = line[i]; if (b[1] >= a[1] || r() < (o.skip ?? .35)) continue; // only slopes that climb to the right
@@ -34,6 +63,13 @@ function pineTree(x, y, h, color, seed, o = {}) { // a cut-out pine with notched
 function forest(W, y, n, hMin, hMax, color, seed, o = {}) {
   const r = rng(seed); let s = ''; const items = []; for (let i = 0; i < n; i++) items.push([(i + r() * .9) / n * (W + 60) - 30, y + r() * (o.jitter ?? 18), hMin + r() * (hMax - hMin)]);
   items.sort((a, b) => a[1] - b[1]).forEach(([x, yy, h], i) => { if ((o.gap || []).some(g => x > g[0] && x < g[1])) return; s += pineTree(x, yy, h, color, seed + i * 3 + 1, o); });
+  if (BLEED) { // the same woods, just as thick, on past each side
+    const m = Math.round(n * BLEED / (W + 60));
+    for (const [x0, k] of [[-BLEED - 30, 7201], [W + 30, 7202]]) {
+      const rr = rng(sideSeed(seed, k)), it = []; for (let i = 0; i < m; i++) it.push([x0 + (i + rr() * .9) / m * BLEED, y + rr() * (o.jitter ?? 18), hMin + rr() * (hMax - hMin)]);
+      it.sort((a, b) => a[1] - b[1]).forEach(([x, yy, h], i) => { s += pineTree(x, yy, h, color, sideSeed(seed, k) + i * 3 + 1, o); });
+    }
+  }
   return s;
 }
 function fire(x, y, s, o = {}) { // a poster fire: three flat colours, big clean tongues
@@ -51,7 +87,13 @@ function guide(x, y, R) { // the guiding star with its printed rays
   let rays = ''; for (let i = 0; i < 16; i++) { const a = i * 22.5, big = i % 4 === 0, r0 = R * (big ? 1.3 : 1.02), r1 = R * (big ? 2.2 : i % 2 ? 1.34 : 1.62), w = big ? 1.8 : 1.4; const p1 = polar(x, y, r0, a - w), p2 = polar(x, y, r1, a), p3 = polar(x, y, r0, a + w); rays += `M${P(p1)}L${P(p2)}L${P(p3)}Z`; }
   return `<path d='${rays}' fill='${SUN}'/><path d='${star4(x, y, R * 1.12, R * .2)}' fill='${CREAM}'/><path d='${star4(x, y, R * .6, R * .12, 45)}' fill='${SUN}'/>`;
 }
-function stars(W, H, n, seed, avoid = () => false) { const r = rng(seed); let a = '', b = ''; for (let i = 0; i < n; i++) { const x = r() * W, y = r() * H; if (avoid(x, y)) continue; const big = r() < .16; if (big) b += star4(x, y, 3.4 + r() * 3, .9); else a += `M${f1(x)} ${f1(y)}h.01`; } return `<path d='${a}' stroke='${CREAM}' stroke-width='2.2' stroke-linecap='round'/><path d='${b}' fill='${CREAM}'/>`; }
+function stars(W, H, n, seed, avoid = () => false) {
+  let a = '', b = '';
+  const sow = (r, count, x0, w) => { for (let i = 0; i < count; i++) { const x = x0 + r() * w, y = r() * H; if (avoid(x, y)) continue; const big = r() < .16; if (big) b += star4(x, y, 3.4 + r() * 3, .9); else a += `M${f1(x)} ${f1(y)}h.01`; } };
+  sow(rng(seed), n, 0, W);
+  if (BLEED) for (const [x0, k] of [[-BLEED, 7401], [W, 7402]]) sow(rng(sideSeed(seed, k)), Math.round(n * BLEED / W), x0, BLEED);
+  return `<path d='${a}' stroke='${CREAM}' stroke-width='2.2' stroke-linecap='round'/><path d='${b}' fill='${CREAM}'/>`;
+}
 /* The title is built, not typed: gothic capitals with a block shade, the face printed in three flat bands like a sign painter's split fill. */
 let clipN = 0;
 function lettering(str, size, x, y, o = {}) {
@@ -137,7 +179,7 @@ function edge(seed, color, o = {}) {
   if (o.lit) s += facets(line, o.lit, o.depth || 26, seed + 1, { skip: .35 });
   if (o.trees) s += forest(W, o.treeY ?? H * .9, o.trees, o.tMin || 34, o.tMax || 86, o.tColor || color, seed + 2, { jitter: 10, gap: o.gap, lit: o.tLit });
   if (o.extra) s += o.extra(line, yAt);
-  return svg(W, H, s, `preserveAspectRatio='xMidYMax slice'`);
+  return bsvg(W, H, s, `preserveAspectRatio='xMidYMax slice'`);
 }
 function badge() { // the small park-style crest used in the header of the policy pages
   const W = 112, H = 128; const shield = 'M56 3L107 16V70C107 96 82 116 56 125C30 116 5 96 5 70V16Z'; let s = `<clipPath id='s'><path d='${shield}'/></clipPath><path d='${shield}' fill='${NIGHT}'/><g clip-path='url(#s)'><rect y='66' width='112' height='70' fill='${TEAL}'/><path d='M-4 84L22 56L38 74L62 44L86 72L100 60L120 84V130H-4Z' fill='${DUSK}'/><path d='M-4 104L28 84L60 100L92 82L120 100V130H-4Z' fill='${PINE}'/>${fire(56, 112, 9, { glow: false })}</g><path d='${star4(56, 32, 19, 4)}' fill='${CREAM}'/><path d='M56 96C80 86 70 66 58 50' fill='none' stroke='${EMBER}' stroke-width='3' stroke-dasharray='.1 6' stroke-linecap='round'/><path d='${shield}' fill='none' stroke='${SUN}' stroke-width='4'/>`;
@@ -156,7 +198,7 @@ function footGround() { // the last fire: night ground, tall pines at both edges
   let s = forest(W, 300, 30, 120, 220, PINE, 66, { gap: [[560, 1040]], jitter: 26 });
   s += `<path d='${ridgePoly(line, W, H)}' fill='${NIGHT}'/>`;
   s += forest(W, 338, 18, 190, 320, '#0b1626', 71, { gap: [[300, 1300]], jitter: 12 });
-  return svg(W, H, s, `preserveAspectRatio='xMidYMax slice'`);
+  return bsvg(W, H, s, `preserveAspectRatio='xMidYMax slice'`);
 }
 function sparks() { const r = rng(9); let d = ''; for (let i = 0; i < 26; i++) d += star4(r() * 400, r() * 200, 2 + r() * 4, .7); return svg(400, 200, `<path d='${d}' fill='${CREAM}'/>`); }
 function build(dir) {
@@ -173,5 +215,5 @@ function build(dir) {
   };
   for (const [k, v] of Object.entries(parts)) L.save(dir + '/' + k, v);
 }
-module.exports = { build, wide, tall, NIGHT, DUSK, TEAL, PINE, EMBER, SUN, CREAM, RUST, GOTHIC, JOST, SKY, ridge, ridgePoly, facets, pineTree, forest, fire, fireBase, tent, walker, guide, stars, lettering, trail, trailPts, edge, yAt, badge, bullet, bulletDark, flameA, flameB, logs, footGround, tongue, FS, FX, FY };
+module.exports = { setBleed, bleed, bsvg, sideSeed, build, wide, tall, NIGHT, DUSK, TEAL, PINE, EMBER, SUN, CREAM, RUST, GOTHIC, JOST, SKY, ridge, ridgePoly, facets, pineTree, forest, fire, fireBase, tent, walker, guide, stars, lettering, trail, trailPts, edge, yAt, badge, bullet, bulletDark, flameA, flameB, logs, footGround, tongue, FS, FX, FY };
 if (require.main === module) build(process.argv[2]);

@@ -72,6 +72,17 @@ It's written in old-style JavaScript so it still runs where the site's script ca
 
 **Browsers:** `check2.js` runs in Chromium, Firefox and WebKit (`BROWSER=firefox` or `BROWSER=webkit`). The test copies of Firefox and WebKit live in Playwright's per-user cache. WebKit stands in for Safari, which can't run on Windows. In Safari, plain Tab only reaches buttons and form fields on every site, so in WebKit the checker focuses each link and button and confirms its outline shows. A game can set its own poster height (`wide.H`, `tall.H`), layer speeds (`speeds`) and a little extra CSS (`css`) in its entry.
 
+## Every screen (2026-11-07)
+
+Ryan saw the live site in Microsoft Edge on his 3440 x 1440 ultrawide: blurry pictures, a poster taller than the window, huge empty ridges, a fizz of tiny dots, and nothing moving. His rule since: the site must work and look sharp on every screen without being asked. What changed:
+
+- **Nothing moving** was Windows, not Edge: "Animation effects" was off, so Edge and Chrome tell sites the person wants reduced motion, and the site honours that. Ryan turned it back on and chose to keep the site's reduced-motion behaviour and not to ask visitors to change the setting.
+- **The poster fits the window.** On wide screens the poster is as tall as its picture at full width but never taller than the window, so the whole scene, fire included, is on screen. Landscape and square screens of any size get the wide poster (`WIDE` in `art-trail2.js`), so a phone on its side isn't shown the tall poster at double height.
+- **Scenery past the edges instead of stretching.** Every wide poster layer and band edge now carries extra land past its left and right sides (`BLEED` in `art-poster.js`: 1200 units each side for posters, 1600 for edges). The middle is drawn from the same seeds as before and comes out pixel for pixel the same; the sides have their own seeds. Each picture is drawn at the poster's height from the middle out, so wider screens just see more ridges, clouds and trees. Ridges, the footer and the policy band stop growing at a set height, and screens 2200 wide and up get a wider column and bigger type.
+- **Grain.** The paper grain is tuned for phones. On screens under 2 and under 1.5 device pixels per CSS pixel (most monitors), the stylesheet swaps in fainter copies (`grain-*-mid.png`, `grain-*-lo.png`), so phones look exactly as before. On the Keeper page the painting and everything in front of it sit above the grain.
+- **Full-quality pictures.** Old Marrow's painting was enlarged 4x with Topaz Image Upscale (High Fidelity V3) in Ryan's image workspace, and the cut-out was rebuilt from it. `games/leviathan-keeper-raster.js` makes the poster turtle at 1x, 2x and 3x and the card at 1x and 2x, and each screen downloads only the size it needs. The Emberstead store screenshots now also come at their full 1080 width, and the Emberstead page picture has a Topaz 2x copy (`games/emberstead/feature-2x.jpg`).
+- **Testing:** `screens.js <site> <out>` opens the site in Edge on twelve screens, from a small phone to a 5120-wide ultrawide, at 1x to 3x density. It saves screenshots and reports sideways scroll, failed loads and script errors. Run it alongside `check2.js` in all three engines and `old-iphone.js`.
+
 ## When a concept is chosen
 
 - Build it into the site root. Don't merge this folder into `main`: GitHub Pages would publish all three concepts and the build scripts.

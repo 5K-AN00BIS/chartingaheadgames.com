@@ -11,11 +11,12 @@ const burstPath = (W, sx, sy) => { let d = ''; for (let i = 0; i < 36; i += 2) {
 function skies(W, H, bands, o = {}) {
   const [sx, sy] = o.star || [W * .8, H * .15];
   const paint = (cols, burstOp, starN, seed, starH) => {
-    let s = `<rect width='${W}' height='${H}' fill='${cols[0][1]}'/>`;
-    cols.forEach(([y, c]) => { s += `<rect y='${y}' width='${W}' height='${H - y}' fill='${c}'/>`; });
+    const B = A.bleed(), bx = B ? ` x='${-B}'` : ''; // on wide screens the sky reaches past both sides with the poster
+    let s = `<rect${bx} width='${W + 2 * B}' height='${H}' fill='${cols[0][1]}'/>`;
+    cols.forEach(([y, c]) => { s += `<rect${bx} y='${y}' width='${W + 2 * B}' height='${H - y}' fill='${c}'/>`; });
     if (burstOp) s += `<path d='${burstPath(W, sx, sy)}' fill='${CREAM}' opacity='${burstOp}'/>`;
     s += A.stars(W, starH, starN, seed);
-    return svg(W, H, s);
+    return A.bsvg(W, H, s);
   };
   const night = bands.map(([y, c], i) => [y, mix(c, o.nightInk || '#0c1828', .55 + i * .045)]);
   const b = o.burst ?? 1;
@@ -43,7 +44,7 @@ function studioLayers(c) {
   const gm = c.games; t += `<path d='${textPath(A.JOST(), 'GAMES', gm.size, gm.x, gm.y, { anchor: 'middle', tracking: gm.size * .52 })}' fill='${SUN}'/>`;
   const gw = textWidth(A.JOST(), 'GAMES', gm.size, gm.size * .52) / 2 + gm.size * .9;
   for (const sg of [-1, 1]) t += `<path d='${star4(gm.x + sg * gw, gm.y - gm.size * .36, gm.size * .46, gm.size * .1)}' fill='${SUN}'/><rect x='${f1(sg > 0 ? gm.x + gw + gm.size * .7 : gm.x - gw - gm.size * .7 - gm.rule)}' y='${f1(gm.y - gm.size * .4)}' width='${gm.rule}' height='${f1(gm.size * .09)}' fill='${SUN}'/>`;
-  out.title = svg(W, H, t);
+  out.title = A.bsvg(W, H, t);
   // the ember route rises from behind the far ridge toward the star, so it travels with that ridge
   const sky = A.trailPts(c.skyRoute);
   let route = `<path d='${smooth(sky.filter((_, i) => i % 4 === 0))}' fill='none' stroke='${EMBER}' stroke-width='${c.routeW}' stroke-linecap='round'/>`;
@@ -69,12 +70,12 @@ function studioLayers(c) {
     if (g.trees) s += A.forest(W, g.base + (g.treeDy ?? 10), g.trees, g.tMin, g.tMax, g.tColor || g.color, g.seed + 2, g);
     s += dashSvg(byLayer[k]);
     if (k === 'far') s += route; // starts where the trail tops out, between the two peaks
-    out[k] = svg(W, H, s);
+    out[k] = A.bsvg(W, H, s);
   });
   // the ground you stand on: the start of the trail by the fire, the tent, the walker and the big pines
   let f = `<path d='${A.ridgePoly(lines.fore, W, H)}' fill='${NIGHT}'/>` + dashSvg(byLayer.fore) + A.forest(W, c.frontY, c.frontN, c.frontMin, c.frontMax, NIGHT, 21, { gap: c.frontGap, jitter: 34, lit: '#24425e' });
   f += A.tent(...c.tent) + A.fireBase(...c.fire) + A.walker(foot[0], foot[1] + 1, sW, CREAM);
-  out.fore = svg(W, H, f);
+  out.fore = A.bsvg(W, H, f);
   out.trailCount = Object.fromEntries(Object.entries(byLayer).map(([k, v]) => [k, v.length]));
   return out;
 }
@@ -97,4 +98,6 @@ function postmark(ink = NIGHT) {
   return svg(260, 112, `<mask id='w'><rect width='260' height='112' fill='#fff'/><g fill='#000'>${wear.replace(/#fff/g, '#000')}</g></mask><g mask='url(#w)' opacity='.82'>${waves}${ring}</g>`);
 }
 function sparkStar() { return svg(20, 20, `<path d='${star4(10, 10, 9.6, 2.2)}' fill='${SUN}'/>`); }
-module.exports = { studioLayers, skies, mix, hiker, marker, nextSign, postmark, sparkStar };
+/* Which poster a screen gets: landscape and square screens of any size get the wide one. Pictures and stylesheet both use this test. */
+const WIDE = '(min-width: 900px), (min-aspect-ratio: 1/1)';
+module.exports = { studioLayers, skies, mix, hiker, marker, nextSign, postmark, sparkStar, WIDE };

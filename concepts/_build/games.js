@@ -18,6 +18,8 @@ module.exports = [
     theme: '#1c1738',
     palette: { band: '#221b45', ink: '#eef2fb', accent: '#ffc94a', shade: '#f0641e', light: '#eef2fb', lightInk: '#221b45' },
     plate: 'emberstead-feature-1024x500.jpg',
+    // the same picture at twice the size, for sharper screens: feature.jpg enlarged 2x with Topaz Image Upscale (High Fidelity V3), 2026-11-07
+    plate2x: 'games/emberstead/feature-2x.jpg',
     // Store screenshots with the captions and descriptions Ryan approved for the Play listing (2026-11-03)
     shots: [
       ['03-blizzard.png', 'Brave the blizzards', 'A blizzard hazes the camp at dusk as workers carry logs, and a banner warns that the furnace now burns twice as fast.'],

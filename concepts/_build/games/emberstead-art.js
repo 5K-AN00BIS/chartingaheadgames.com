@@ -16,10 +16,16 @@ let clipN = 0;
 function snowyRange(W, H, g) { // a mountain range with snow above a ragged snowline, shaded on the slopes away from the light
   const line = A.ridge(W, g.base, g.amp, g.seed, { peaks: g.peaks, rough: g.rough ?? .24 }), id = 'sr' + (++clipN), r = rng(g.seed + 9);
   const sl = []; for (let x = -60; x <= W + 60; x += 22) sl.push([x, g.snow + (r() - .5) * 26 + Math.sin(x * .04) * 9 + (r() < .3 ? 14 : 0)]);
+  const B = A.bleed(), xl = B ? -60 - B : -60, xr = B ? W + 60 + B : W + 60;
+  if (B) { // wide screens: the snowline carries on past both sides (see BLEED in art-poster.js)
+    const snowAt = (rr, x) => [x, g.snow + (rr() - .5) * 26 + Math.sin(x * .04) * 9 + (rr() < .3 ? 14 : 0)];
+    let rr = rng(A.sideSeed(g.seed, 7801)); for (let x = -82; x >= xl - 22; x -= 22) sl.unshift(snowAt(rr, x));
+    rr = rng(A.sideSeed(g.seed, 7802)); for (let x = sl[sl.length - 1][0] + 22; x <= xr + 22; x += 22) sl.push(snowAt(rr, x));
+  }
   let s = g.rim ? `<path d='${A.ridgePoly(line, W, H)}' fill='${g.rim}' transform='translate(3 -3)'/>` : '';
   s += `<path d='${A.ridgePoly(line, W, H)}' fill='${g.color}'/>`;
-  s += `<clipPath id='${id}'><path d='${A.ridgePoly(line, W, H)}'/></clipPath><g clip-path='url(#${id})'><path d='${poly([[-60, -20], [W + 60, -20], ...sl.slice().reverse()])}' fill='${C.snow}'/>`;
-  s += `<clipPath id='${id}s'><path d='${poly([[-60, -20], [W + 60, -20], ...sl.slice().reverse()])}'/></clipPath><g clip-path='url(#${id}s)'>${A.facets(line, C.snowSh2, g.depth || 40, g.seed + 1, { skip: .2 })}</g>`;
+  s += `<clipPath id='${id}'><path d='${A.ridgePoly(line, W, H)}'/></clipPath><g clip-path='url(#${id})'><path d='${poly([[xl, -20], [xr, -20], ...sl.slice().reverse()])}' fill='${C.snow}'/>`;
+  s += `<clipPath id='${id}s'><path d='${poly([[xl, -20], [xr, -20], ...sl.slice().reverse()])}'/></clipPath><g clip-path='url(#${id}s)'>${A.facets(line, C.snowSh2, g.depth || 40, g.seed + 1, { skip: .2 })}</g>`;
   if (g.lit) s += A.facets(line, g.lit, (g.depth || 40) * .7, g.seed + 3, { skip: .45, op: .7 });
   s += '</g>';
   if (g.trees) s += A.forest(W, g.base + (g.treeDy ?? 10), g.trees, g.tMin, g.tMax, C.pine, g.seed + 2, { jitter: 14, lit: C.snow });
@@ -52,26 +58,31 @@ function furnace(x, y, s) { // the stone furnace at the heart of the camp; its f
     `<ellipse cx='${x}' cy='${f1(top)}' rx='${f1(w * 1.12)}' ry='${f1(s * .24)}' fill='${C.stone2}'/><ellipse cx='${x}' cy='${f1(top - 2)}' rx='${f1(w * .9)}' ry='${f1(s * .16)}' fill='${C.dark}'/><ellipse cx='${x}' cy='${f1(top - 2)}' rx='${f1(w * .62)}' ry='${f1(s * .1)}' fill='${C.ember}'/><path d='M${f1(x - w * 1.12)} ${f1(top + 2)}q${f1(w * .5)} ${f1(-s * .14)} ${f1(w * .9)} ${f1(-s * .1)}' stroke='${C.snow}' stroke-width='4' fill='none' stroke-linecap='round'/>`;
 }
 function worker(x, y, s, coat) { return A.walker(x, y, s, coat); }
-function snowfall(W, H, n, seed) { const r = rng(seed); let a = '', b = ''; for (let i = 0; i < n; i++) { const x = r() * W, y = r() * H; if (r() < .7) a += `M${f1(x)} ${f1(y)}h.01`; else b += `M${f1(x)} ${f1(y)}h.01`; } return svg(W, H, `<path d='${a}' stroke='${C.snow}' stroke-width='4' stroke-linecap='round' opacity='.75'/><path d='${b}' stroke='${C.snow}' stroke-width='7' stroke-linecap='round' opacity='.9'/>`); }
+function snowfall(W, H, n, seed) {
+  let a = '', b = ''; const B = A.bleed();
+  const sow = (r, count, x0, w) => { for (let i = 0; i < count; i++) { const x = x0 + r() * w, y = r() * H; if (r() < .7) a += `M${f1(x)} ${f1(y)}h.01`; else b += `M${f1(x)} ${f1(y)}h.01`; } };
+  sow(rng(seed), n, 0, W); if (B) for (const [x0, k] of [[-B, 7901], [W, 7902]]) sow(rng(A.sideSeed(seed, k)), Math.round(n * B / W), x0, B);
+  return A.bsvg(W, H, `<path d='${a}' stroke='${C.snow}' stroke-width='4' stroke-linecap='round' opacity='.75'/><path d='${b}' stroke='${C.snow}' stroke-width='7' stroke-linecap='round' opacity='.9'/>`); }
 function moon(x, y, r) { return `<circle cx='${x}' cy='${y}' r='${r}' fill='${C.snow}'/><circle cx='${f1(x + r * .42)}' cy='${f1(y - r * .2)}' r='${f1(r * .9)}' fill='${C.v0}'/>`; }
 
 function layers(c) {
   const { W, H } = c, out = {};
   const sk = T.skies(W, H, SKY(c.skyA), { star: c.moon, starN: c.starN, starH: c.skyA + 120, nightInk: '#120e26', burst: 0 });
   out.sky = sk.dusk; out.night = sk.night;
-  out.far = svg(W, H, moon(...c.moon) + snowyRange(W, H, { ...c.far, color: C.far, rim: '#9b86c4', lit: '#5d4f8c' }));
-  out.mid = svg(W, H, snowyRange(W, H, { ...c.mid, color: C.mid, rim: '#6b5a99' }));
+  out.far = A.bsvg(W, H, moon(...c.moon) + snowyRange(W, H, { ...c.far, color: C.far, rim: '#9b86c4', lit: '#5d4f8c' }));
+  out.mid = A.bsvg(W, H, snowyRange(W, H, { ...c.mid, color: C.mid, rim: '#6b5a99' }));
   // near: the frozen lake and the fence at the back of the camp
   let n = `<path d='${A.ridgePoly(A.ridge(W, c.shore, 22, 77, { peaks: 4, rounds: 2, rough: .1 }), W, H)}' fill='${C.snowSh}'/>`;
   n += lake(...c.lake, 31) + c.docks.map(d => dock(...d)).join('') + fence(...c.fence, 5);
-  out.near = svg(W, H, n);
+  out.near = A.bsvg(W, H, n);
   // fore: snow ground and the camp
   const gl = A.ridge(W, c.ground, 26, 91, { peaks: 4, rounds: 2, rough: .12 }); let f = `<path d='${A.ridgePoly(gl, W, H)}' fill='${C.snow}'/>`;
   f += `<path d='${A.ridgePoly(A.ridge(W, c.ground + c.shadeDy, 18, 93, { peaks: 5, rounds: 2, rough: .12 }), W, H)}' fill='${C.snowSh}' opacity='.75'/>`;
   f += c.cabins.map(k => cabin(...k)).join('') + stall(...c.stall) + c.lamps.map(k => lamp(...k)).join('') + furnace(...c.furnace);
   f += c.workers.map(([x, y, s, coat]) => `<ellipse cx='${x}' cy='${y + 2}' rx='${f1(s * .5)}' ry='${f1(s * .1)}' fill='${C.snowSh2}' opacity='.7'/>` + worker(x, y, s, coat)).join('');
   f += c.pines.map(([x, y, h, sd]) => A.pineTree(x, y, h, C.pine, sd, { lit: C.snow })).join('');
-  out.fore = svg(W, H, f);
+  if (A.bleed()) { const B = A.bleed(), y0 = Math.max(...c.pines.map(p => p[1])); for (const [x0, k] of [[-B - 20, 8001], [W + 20, 8002]]) { const r = rng(A.sideSeed(91, k)), m = Math.round(B / 150), it = []; for (let i = 0; i < m; i++) it.push([x0 + (i + r() * .8) / m * B, y0 - r() * 18, 170 + r() * 100, A.sideSeed(91, k) + i]); it.sort((p, q) => p[1] - q[1]).forEach(([x, y, h, sd]) => { f += A.pineTree(x, y, h, C.pine, sd, { lit: C.snow }); }); } }
+  out.fore = A.bsvg(W, H, f);
   out.snow = snowfall(W, H, c.snowN, 4);
   // where the live flames sit on the furnace, as fractions of the poster
   const s = c.furnace[2], k = s * .9 / A.FS, top = c.furnace[1] - s * 1.45 + 2;
@@ -112,8 +123,8 @@ function card() {
 /* The top edge of the game's own bands: snowy ridges in the band ink, and a snow drift for the light band. */
 function edges() {
   const W = 1600;
-  const band = (() => { const H = 120, line = A.ridge(W, 96, 16, 211, { peaks: 5, rounds: 2, rough: .1 }); return svg(W, H, A.forest(W, 116, 30, 40, 112, '#221b45', 213, { jitter: 10, lit: C.snow, gap: [[230, 1370]] }) + `<path d='${A.ridgePoly(line, W, H)}' fill='#221b45'/><path d='${L.poly(line, false)}' fill='none' stroke='${C.snow}' stroke-width='3' opacity='.85'/>`, `preserveAspectRatio='xMidYMax slice'`); })();
-  const light = (() => { const H = 170, line = A.ridge(W, 120, 50, 223, { peaks: 9, rounds: 2, rough: .1 }); return svg(W, H, A.forest(W, 150, 40, 40, 110, C.pine, 225, { jitter: 12, lit: C.snow }) + `<path d='${A.ridgePoly(line, W, H)}' fill='${C.snow}'/>`, `preserveAspectRatio='xMidYMax slice'`); })();
+  const band = (() => { const H = 120, line = A.ridge(W, 96, 16, 211, { peaks: 5, rounds: 2, rough: .1 }); return A.bsvg(W, H, A.forest(W, 116, 30, 40, 112, '#221b45', 213, { jitter: 10, lit: C.snow, gap: [[230, 1370]] }) + `<path d='${A.ridgePoly(line, W, H)}' fill='#221b45'/><path d='${L.poly(line, false)}' fill='none' stroke='${C.snow}' stroke-width='3' opacity='.85'/>`, `preserveAspectRatio='xMidYMax slice'`); })();
+  const light = (() => { const H = 170, line = A.ridge(W, 120, 50, 223, { peaks: 9, rounds: 2, rough: .1 }); return A.bsvg(W, H, A.forest(W, 150, 40, 40, 110, C.pine, 225, { jitter: 12, lit: C.snow }) + `<path d='${A.ridgePoly(line, W, H)}' fill='${C.snow}'/>`, `preserveAspectRatio='xMidYMax slice'`); })();
   return { band, light };
 }
 module.exports = { C, layers, wide, tall, card, edges };

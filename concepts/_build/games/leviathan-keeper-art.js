@@ -38,11 +38,22 @@ function cloudPath(bulges, bottom) {
   const last = bulges[bulges.length - 1]; return { fill: d + `L${f1(last[0] + last[2])} ${f1(bottom)}Z`, top };
 }
 function curls(bulges, every, ink, k = 1, seed = 3) { const r = rng(seed); let s = ''; bulges.forEach(([x, y, w, h], i) => { if (i % every) return; const R = h * (.45 + r() * .25) * k, cx = x + w * (.3 + r() * .4), cy = y - h * .35 + R * .6; s += `<path d='${smooth(L.spiral(cx, cy, R, 1.3, 200, 1))}' fill='none' stroke='${ink}' stroke-width='${f1(Math.max(2, R * .2))}' stroke-linecap='round'/>`; }); return s; }
+// wide screens: more bulges on past each side of the bank (see BLEED in art-poster.js); the first one on the right keeps the last one's height,
+// so the original bank's outline doesn't move
+function cloudSides(b, W, y, amp, seed, o = {}) {
+  const B = A.bleed(), left = [], right = []; if (!B) return { all: b, left, right };
+  const size = r => { const w = (o.minW || 70) + r() * ((o.maxW || 170) - (o.minW || 70)); return [w, w * (.22 + r() * .22)]; };
+  let r = rng(A.sideSeed(seed, 7501)), x = b[0][0];
+  while (x > -B - 80) { const yy = y + (r() - .5) * amp * 2, [w, h] = size(r); x -= w; left.unshift([x, yy, w, h]); }
+  r = rng(A.sideSeed(seed, 7502)); const last = b[b.length - 1]; x = last[0] + last[2];
+  while (x < W + B + 80) { const yy = right.length ? y + (r() - .5) * amp * 2 : last[1], [w, h] = size(r); right.push([x, yy, w, h]); x += w; }
+  return { all: left.concat(b, right), left, right };
+}
 function cloudBank(W, y, bottom, seed, fill, o = {}) {
-  const b = cloudTop(W, y, o.amp || 14, seed, o), c = cloudPath(b, bottom); let s = `<path d='${c.fill}' fill='${fill}'/>`;
-  if (o.shade) { const b2 = cloudTop(W, y + (o.shadeDy || 26), (o.amp || 14) * .7, seed + 50, o), c2 = cloudPath(b2, bottom); s += `<path d='${c2.fill}' fill='${o.shade}'/>`; }
+  const b = cloudTop(W, y, o.amp || 14, seed, o), sides = cloudSides(b, W, y, o.amp || 14, seed, o), c = cloudPath(sides.all, bottom); let s = `<path d='${c.fill}' fill='${fill}'/>`;
+  if (o.shade) { const y2 = y + (o.shadeDy || 26), b2 = cloudTop(W, y2, (o.amp || 14) * .7, seed + 50, o), c2 = cloudPath(cloudSides(b2, W, y2, (o.amp || 14) * .7, seed + 50, o).all, bottom); s += `<path d='${c2.fill}' fill='${o.shade}'/>`; }
   if (o.rim) s += `<path d='${c.top}' fill='none' stroke='${o.rim}' stroke-width='${o.rimW || 3}' opacity='${o.rimOp ?? .9}'/>`;
-  if (o.curl) s += curls(b, o.every || 3, o.curl, 1, seed + 7);
+  if (o.curl) { s += curls(b, o.every || 3, o.curl, 1, seed + 7); if (sides.left.length) s += curls(sides.left, o.every || 3, o.curl, 1, A.sideSeed(seed, 7601)) + curls(sides.right, o.every || 3, o.curl, 1, A.sideSeed(seed, 7602)); }
   return s;
 }
 function hangingWisps(W, y, seed, fill, o = {}) { // ragged tongues of fog hanging from the underside of the bank
@@ -164,7 +175,11 @@ function deepOne(x, y, k) {
   return fluke + `<path d='${body}' fill='#1b1544'/><circle cx='${f1(x + 540 * k)}' cy='${f1(y - 24 * k)}' r='${f1(7 * k)}' fill='${C.teal}' opacity='.8'/>` + dots;
 }
 function shafts(x0, x1, y0, y1, n, seed) { const r = rng(seed); let s = ''; for (let i = 0; i < n; i++) { const x = x0 + r() * (x1 - x0), w0 = 30 + r() * 60, w1 = w0 * (3 + r() * 2), dx = (r() - .5) * 120; s += `<path d='M${f1(x)} ${y0}h${f1(w0)}L${f1(x + w0 / 2 + w1 / 2 + dx)} ${y1}h${f1(-w1)}Z' fill='#8b6bc0' opacity='${(.06 + r() * .06).toFixed(2)}'/>`; } return s; }
-function spores(W, y0, y1, n, seed) { const r = rng(seed); let a = '', b = ''; for (let i = 0; i < n; i++) { const x = r() * W, y = y0 + r() * (y1 - y0); if (r() < .75) a += `M${f1(x)} ${f1(y)}h.01`; else b += star4(x, y, 3 + r() * 3.5, .8); } return `<path d='${a}' stroke='${C.teal}' stroke-width='4.2' stroke-linecap='round' opacity='.75'/><path d='${b}' fill='${C.teal}' opacity='.9'/>`; }
+function spores(W, y0, y1, n, seed) {
+  let a = '', b = ''; const B = A.bleed();
+  const sow = (r, count, x0, w) => { for (let i = 0; i < count; i++) { const x = x0 + r() * w, y = y0 + r() * (y1 - y0); if (r() < .75) a += `M${f1(x)} ${f1(y)}h.01`; else b += star4(x, y, 3 + r() * 3.5, .8); } };
+  sow(rng(seed), n, 0, W); if (B) for (const [x0, k] of [[-B, 7701], [W, 7702]]) sow(rng(A.sideSeed(seed, k)), Math.round(n * B / W), x0, B);
+  return `<path d='${a}' stroke='${C.teal}' stroke-width='4.2' stroke-linecap='round' opacity='.75'/><path d='${b}' fill='${C.teal}' opacity='.9'/>`; }
 function sun(x, y, R) { return `<circle cx='${x}' cy='${y}' r='${f1(R * 2.4)}' fill='${C.rose2}' opacity='.1'/><circle cx='${x}' cy='${y}' r='${f1(R * 1.55)}' fill='${C.gold}' opacity='.16'/><circle cx='${x}' cy='${y}' r='${R}' fill='${C.cream}'/><path d='M${f1(x - R)} ${f1(y + R * .35)}h${f1(R * 2)}M${f1(x - R * .9)} ${f1(y + R * .6)}h${f1(R * 1.8)}' stroke='${C.rose2}' stroke-width='${f1(R * .1)}'/>`; }
 function horizonBeast(x, y, k) { return `<path d='${smooth([[x - 170 * k, y], [x - 90 * k, y - 34 * k], [x, y - 46 * k], [x + 96 * k, y - 32 * k], [x + 156 * k, y - 8 * k], [x + 206 * k, y - 20 * k], [x + 226 * k, y - 8 * k], [x + 196 * k, y + 4 * k]], true)}' fill='${C.fogB}'/>` + [[-60, -32], [-10, -38], [40, -30], [92, -22]].map(([dx, dy]) => `<circle cx='${f1(x + dx * k)}' cy='${f1(y + dy * k)}' r='${f1(3.2 * k)}' fill='${C.teal}' opacity='.8'/>`).join(''); }
 
@@ -185,19 +200,19 @@ function layers(c) {
   const hz = c.skyA + 318; // the horizon, where the cloud sea begins
   let far = sun(...c.sun) + horizonBeast(...c.beast);
   far += cloudBank(W, hz - 14, hz + 160, 3, C.fogA, { amp: 8, minW: 50, maxW: 120, rim: C.gold, rimW: 2.5, rimOp: .8 });
-  out.far = svg(W, H, far);
+  out.far = A.bsvg(W, H, far);
   // the cloud sea behind the turtle
   let mid = cloudBank(W, hz + 30, H + 40, 11, C.fogB, { amp: 14, rim: C.rose2, rimW: 3, rimOp: .7, shade: C.fogC, shadeDy: 34, curl: C.fogA, every: 3 });
   mid += cloudBank(W, hz + 120, H + 40, 13, C.fogD, { amp: 18, shade: C.fogE, shadeDy: 40, curl: C.fogC, every: 2 });
-  out.mid = svg(W, H, mid);
+  out.mid = A.bsvg(W, H, mid);
   // near: the painted turtle (a picture, see rasterLayers below)
   // fore: the cloud bank in front of the turtle
   // the waterfall is the painting's own, restored into the cut-out (keeper-art/cutout-m1-fall.png); it falls into these clouds
   let fore = '';
   fore += cloudBank(W, c.fogY, H + 40, 41, C.fogC, { amp: 16, rim: C.rose2, rimW: 3, rimOp: .55, shade: C.fogD, shadeDy: 46, curl: C.fogB, every: 2 });
   fore += cloudBank(W, c.fogY + (H - c.fogY) * .45, H + 40, 43, C.fogE, { amp: 20, shade: C.fogF, shadeDy: 40, curl: C.fogD, every: 3 });
-  out.fore = svg(W, H, fore);
-  out.snow = svg(W, H, spores(W, c.skyA + 120, H, c.spores, 4));
+  out.fore = A.bsvg(W, H, fore);
+  out.snow = A.bsvg(W, H, spores(W, c.skyA + 120, H, c.spores, 4));
   // the glow on the shell you can tap, as fractions of the poster
   const g = c.glow, gh = g.w / 2.4; out.fire = { left: (g.cx - g.w / 2) / W, top: (g.cy - gh / 2) / H, width: g.w / W };
   return out;
@@ -206,21 +221,25 @@ function layers(c) {
 const wide = { W: 1600, H: 820, skyA: 120, starN: 170, sun: [1500, 430, 52], beast: [250, 446, .9], fogY: 600, spores: 60, fall: [735, 446, 22], glow: { cx: 800, cy: 359, w: 770 } };
 const tall = { W: 824, H: 720, skyA: 150, starN: 110, sun: [764, 470, 34], beast: [96, 470, .55], fogY: 560, spores: 40, fall: [267, 438, 18], glow: { cx: 317, cy: 370, w: 602 } };
 function card() { return ''; }
-function edges() { const W = 1600; return { band: svg(W, 150, cloudBank(W, 92, 150, 61, '#1b1638', { amp: 14, curl: '#2c2457', every: 3 }), `preserveAspectRatio='xMidYMax slice'`), light: svg(W, 150, cloudBank(W, 92, 150, 63, '#d7e2ea', { amp: 14, curl: '#b9c8d6', every: 3 }), `preserveAspectRatio='xMidYMax slice'`) }; }
+function edges() { const W = 1600; return { band: A.bsvg(W, 150, cloudBank(W, 92, 150, 61, '#1b1638', { amp: 14, curl: '#2c2457', every: 3 }), `preserveAspectRatio='xMidYMax slice'`), light: A.bsvg(W, 150, cloudBank(W, 92, 150, 63, '#d7e2ea', { amp: 14, curl: '#b9c8d6', every: 3 }), `preserveAspectRatio='xMidYMax slice'`) }; }
 const ART = path.join(__dirname, 'leviathan-keeper');
 
 
 module.exports = {
   C, layers, wide, tall, card, edges,
   rasterLayers: { near: { wide: path.join(ART, 'near-wide.webp'), phone: path.join(ART, 'near-phone.webp') } },
-  cardRaster: { file: path.join(ART, 'card.jpg'), w: 1280, h: 536 },
+  // made by leviathan-keeper-raster.js from the 4x painting; each picture also has -2x and -3x sizes beside it
+  cardRaster: { file: path.join(ART, 'card.jpg'), file2x: path.join(ART, 'card-2x.jpg'), w: 1280, h: 536 },
   // the back clouds lag behind as you scroll, the turtle and the front clouds travel with the page, the motes drift up
   speeds: { far: .24, mid: .14, near: 0, fore: 0, snow: -.1 },
   // Old Marrow bobs gently as it flies; its shell glows, and tapping the glow brightens it (still, with reduced motion)
   css: `.page-leviathan-keeper .l-near img { animation: marrow-drift 6s ease-in-out infinite alternate; }
 @keyframes marrow-drift { from { transform: translate3d(0, -.6%, 0); } to { transform: translate3d(0, .6%, 0); } }
 .page-game .poster .glow-spot { position: absolute; z-index: 4; display: block; aspect-ratio: 2.4 / 1; left: var(--fx-p); top: var(--fy-p); width: var(--fw-p); }
-@media (min-width: 900px) { .page-game .poster .glow-spot { left: var(--fx-w); top: var(--fy-w); width: var(--fw-w); } }
+@media ${T.WIDE} { .page-game .poster .glow-spot { left: calc(50% + (var(--fx-w) - .5) * var(--art-w)); top: calc(var(--fy-w) * 100%); width: calc(var(--fw-w) * var(--art-w)); } }
+/* the paper grain is for the printed-ink layers; the painting, and the clouds and motes in front of it, sit above it, so the painting stays clear */
+.page-leviathan-keeper .poster .l-near, .page-leviathan-keeper .poster .l-near ~ .layer { z-index: 4; }
+.page-leviathan-keeper .poster .glow-spot { z-index: 5; }
 button.glow-spot { --spark-reach: 95; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .glow-spot::before { content: ''; position: absolute; inset: 18% 12%; border-radius: 50%; background: radial-gradient(closest-side, rgba(102, 230, 216, .42), rgba(102, 230, 216, .12) 60%, transparent); mix-blend-mode: screen; opacity: .35; animation: breathe 3.2s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes breathe { to { opacity: .8; } }
