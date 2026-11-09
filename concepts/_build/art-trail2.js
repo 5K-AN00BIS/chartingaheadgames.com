@@ -100,4 +100,18 @@ function postmark(ink = NIGHT) {
 function sparkStar() { return svg(20, 20, `<path d='${star4(10, 10, 9.6, 2.2)}' fill='${SUN}'/>`); }
 /* Which poster a screen gets: landscape and square screens of any size get the wide one. Pictures and stylesheet both use this test. */
 const WIDE = '(min-width: 900px), (min-aspect-ratio: 1/1)';
-module.exports = { studioLayers, skies, mix, hiker, marker, nextSign, postmark, sparkStar, WIDE };
+/* The 404 page's picture, on the cream notice board: the dotted trail runs out at a signpost. Its board points back the way you came,
+   with the studio star on it, and a second board below hangs crooked and blank. */
+function lostSign() {
+  const pine = (x, base, h, fill) => { let d = ''; for (let i = 0; i < 3; i++) { const top = base - h + i * h * .26, w = h * (.26 + i * .1); d += `M${f1(x)} ${f1(top)}L${f1(x + w)} ${f1(top + h * .42)}L${f1(x - w)} ${f1(top + h * .42)}Z`; } return `<path d='${d}' fill='${fill}'/><rect x='${f1(x - 2.5)}' y='${f1(base - 6)}' width='5' height='8' fill='${fill}'/>`; };
+  const trail = `<path d='M2 172C30 165 52 174 86 168' fill='none' stroke='${RUST}' stroke-width='5' stroke-linecap='round' stroke-dasharray='9 12'/>`;
+  const ground = `<path d='M64 182Q150 146 258 182Z' fill='${PINE}'/>` + pine(222, 170, 62, TEAL) + pine(244, 176, 44, PINE);
+  const post = `<rect x='148' y='48' width='10' height='126' fill='${NIGHT}'/>`;
+  const board = `<path d='M96 34H220V86H96L68 60Z' fill='${EMBER}' transform='translate(4 5)'/><path d='M96 34H220V86H96L68 60Z' fill='${SUN}' stroke='${NIGHT}' stroke-width='4' stroke-linejoin='round'/>`
+    + `<path d='M102 43H211V77H102L82 60Z' fill='none' stroke='${NIGHT}' stroke-width='2' stroke-dasharray='6 5' stroke-linejoin='round'/><path d='${star4(176, 60, 12, 3)}' fill='${NIGHT}'/><circle cx='153' cy='60' r='3' fill='${NIGHT}'/>`;
+  const crooked = `<g transform='rotate(11 153 108)'><path d='M118 96H184L198 110L184 124H118Z' fill='none' stroke='${NIGHT}' stroke-width='3.5' stroke-dasharray='8 6' stroke-linejoin='round'/><circle cx='153' cy='110' r='2.6' fill='${NIGHT}'/></g>`;
+  const tufts = [[96, 172], [120, 163], [196, 166]].map(([x, y]) => `<path d='M${x} ${y}l3 -9l2 9l3 -12l2 12l3 -8l1 8Z' fill='${PINE}'/>`).join('');
+  return svg(260, 190, trail + ground + tufts + post + crooked + board);
+}
+
+module.exports = { studioLayers, skies, mix, hiker, marker, nextSign, lostSign, postmark, sparkStar, WIDE };

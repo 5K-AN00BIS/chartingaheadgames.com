@@ -15,6 +15,10 @@ const GAMES = require('./games').concat(SAMPLE ? [require(path.resolve(process.e
 const read = p => fs.readFileSync(path.join(ROOT, p + '.html'), 'utf8');
 const save = (p, s) => { fs.mkdirSync(path.dirname(path.join(OUT, p)), { recursive: true }); fs.writeFileSync(path.join(OUT, p), s); };
 const pct = v => (v * 100).toFixed(2) + '%', frac4 = v => v.toFixed(4); // spots on a wide poster are fractions of its picture, which can be wider than the screen
+// The live address. Share cards, canonical links and the sitemap name every page by it (the studio standard, STUDIO_STANDARDS.md in Emberstead).
+const SITE = 'https://chartingaheadgames.com';
+const LEGAL = ['privacy', 'terms', 'cookies', 'refunds'];
+const attr = s => String(s).replace(/&(?!(?:[a-z]+|#\d+);)/gi, '&amp;').replace(/"/g, '&quot;');
 
 /* ---------- words: lifted from the live pages ---------- */
 const live = read('index');
@@ -248,6 +252,12 @@ main.game { background: none; }
 .policy li::marker { color: var(--rust); }
 .policy strong { font-weight: 600; }
 .policy a { color: #8a2e13; }
+/* The 404 page: the notice board, for a path that leads nowhere */
+.lost .back { margin: 28px 0 0; }
+.lost .back a { background: var(--night); color: var(--cream); }
+.lost .also { margin: 10px 0 0; }
+.lost .also a { display: inline-flex; align-items: center; min-height: 48px; font-weight: 600; }
+.lost-sign { display: block; width: 200px; height: 146px; margin: 6px 0 20px; background: url(assets/lost-sign.svg) left bottom/contain no-repeat; }
 
 /* The last fire */
 footer { position: relative; padding: 0 var(--pad) 26px; background: var(--grain-l) 0 0/512px 512px, var(--night); color: #d9d2c0; font-size: 15px; text-align: center; }
@@ -306,6 +316,7 @@ footer p { margin: 0; }
   .policy > h1, .policy > .updated { grid-column: 1 / -1; max-width: none; }
   .policy > h2 { grid-column: 1; margin: 30px 0 0; }
   .policy > h2 + p, .policy > h2 + ul { margin-top: 34px; }
+  .lost > .lost-sign { grid-column: 1; grid-row: 3 / span 3; width: 260px; height: 190px; margin: 30px 0 0; }
   footer .camp { height: max(290px, min(21.25vw, 440px)); }
   footer .camp::before { width: 210px; height: 175px; margin-left: -105px; bottom: 18px; }
   footer .foot-fire { bottom: 18px; width: 210px; margin-left: -105px; }
@@ -323,6 +334,7 @@ footer p { margin: 0; }
   .card-text .line { font-size: 21px; } .tag { font-size: 16.5px; } .about > p { font-size: 23.5px; }
   .card-art { min-height: 400px; } .page-game .hero.game-bar a { font-size: 36px; } .page-game .hero.game-bar img { width: 52px; }
   .hero.slim a { font-size: 40px; } .hero.slim img { width: 62px; } .policy h2 { font-size: 38px; } footer { font-size: 16.5px; } footer nav a { font-size: 17px; }
+  .lost > .lost-sign { width: 300px; height: 219px; }
 }
 /* Older iPhones (iOS 14 and earlier) don't know aspect-ratio. Without these sizes the poster and the fires would fold away to nothing. */
 @supports not (aspect-ratio: 1 / 1) {
@@ -362,15 +374,33 @@ function gameCSS(g, art) {
 }
 
 /* ---------- pages ---------- */
-const head = (title, desc, theme, base, extra = '') => `<!doctype html>
+/* Every page's head. `page.url` is the page's address on the live site, used by its canonical link, its share card and the sitemap, and
+   `page.image` its 1200x630 share picture. A page with no url (the 404 page) gets noindex and no share card. Icons and files start from
+   `base`, which is '/' on the 404 page because GitHub Pages shows it at whatever address was asked for. */
+const iconLinks = base => `
+  <link rel="icon" href="${base}favicon.ico" sizes="32x32">
+  <link rel="icon" href="${base}assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="${base}apple-touch-icon.png">`;
+const shareTags = page => page.url ? `
+  <link rel="canonical" href="${SITE}${page.url}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Charting Ahead Games">
+  <meta property="og:title" content="${attr(page.title)}">
+  <meta property="og:description" content="${attr(page.desc)}">
+  <meta property="og:url" content="${SITE}${page.url}">
+  <meta property="og:image" content="${SITE}/${page.image}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">` : `
+  <meta name="robots" content="noindex">`;
+const head = (title, desc, theme, base, page) => `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title}</title>
-  <meta name="description" content="${desc}">
-  <meta name="theme-color" content="${theme}">${extra}
-  <link rel="icon" href="${base}assets/icon.svg" type="image/svg+xml">
+  <meta name="description" content="${attr(desc)}">
+  <meta name="theme-color" content="${theme}">${shareTags(page)}${iconLinks(base)}
   <link rel="stylesheet" href="${base}style.css">
   <script src="${base}site.js" defer></script>
 </head>`;
@@ -399,7 +429,8 @@ function stopHTML(g) {
 }
 function homeHTML(studio) {
   const ft = studio.fire;
-  return `${head(HEAD.match(/<title>(.*?)<\/title>/)[1], HEAD.match(/<meta name="description" content="([^"]*)">/)[1], '#101f33', '', `\n  <meta property="og:title" content="${HEAD.match(/og:title" content="([^"]*)"/)[1]}">\n  <meta property="og:description" content="${HEAD.match(/og:description" content="([^"]*)"/)[1]}">\n  <meta property="og:image" content="${HEAD.match(/og:image" content="([^"]*)"/)[1]}">\n  <link rel="apple-touch-icon" href="assets/icon.png">`)}
+  // the share card keeps the live page's words; its picture is assets/share.jpg (share-home.jpg in this folder), the poster at 1200x630
+  return `${head(HEAD.match(/<title>(.*?)<\/title>/)[1], HEAD.match(/<meta name="description" content="([^"]*)">/)[1], '#101f33', '', { url: '/', title: HEAD.match(/og:title" content="([^"]*)"/)[1], desc: HEAD.match(/og:description" content="([^"]*)"/)[1], image: 'assets/share.jpg' })}
 <body class="home" style="--h-phone: 150.49vw; --h-wide: 50vw; --aw: 2">
   <a class="skip" href="#main">Skip to main content</a>
   <div class="sky" aria-hidden="true"><span class="sky-dusk"></span><span class="sky-night"></span></div>
@@ -450,7 +481,7 @@ function gameHTML(g, art) {
       </ul>
       ${back}
     </section>` : '';
-  return `${head(g.title, g.description, g.theme, '../')}
+  return `${head(g.title, g.description, g.theme, '../', { url: `/${g.slug}/`, title: g.name, desc: g.description, image: `assets/games/${g.slug}/share.jpg` })}
 <body class="page-game page-${g.slug} game-${g.slug}" style="--h-phone: ${(art.phoneH / 8.24).toFixed(2)}vw; --h-wide: ${(art.wideH / 16).toFixed(2)}vw; --aw: ${(1600 / art.wideH).toFixed(4)}">
   <a class="skip" href="#main">Skip to main content</a>
   <div class="sky" aria-hidden="true"><span class="sky-dusk"></span><span class="sky-night"></span></div>
@@ -475,7 +506,51 @@ function legalHTML(p) {
   h = h.replace('</head>', '  <script src="site.js" defer></script>\n</head>').replace(/<meta name="theme-color" content="[^"]*">/, '<meta name="theme-color" content="#101f33">');
   h = h.replace('<img src="assets/icon.png" width="44" height="44" alt="">', '<img src="assets/crest.svg" width="56" height="64" alt="">');
   h = h.replace(/<footer>[\s\S]*?<\/footer>/, m => m.replace('<footer>', `<footer>\n    ${camp('Stoke the campfire')}`));
+  // the share card (the studio's picture) and the full icon set go where the live page has its one icon line
+  const icon = /^ *<link rel="icon" href="assets\/icon\.svg" type="image\/svg\+xml">(\r?\n)/m, m = h.match(icon);
+  if (!m) throw new Error(`${p}.html: its icon line changed, so the share card and icons can't be added`);
+  const t = h.match(/<title>(.*?)<\/title>/)[1], d = h.match(/<meta name="description" content="([^"]*)">/)[1];
+  h = h.replace(icon, () => (shareTags({ url: `/${p}.html`, title: t, desc: d, image: 'assets/share.jpg' }) + iconLinks('')).slice(1).replace(/\n/g, m[1]) + m[1]);
   return h;
+}
+/* The page GitHub Pages shows for any address that doesn't exist, at that address, so every link and file in it starts from the site's root. */
+function notFoundHTML() {
+  return `${head('Page not found · Charting Ahead Games', 'This page isn’t on the map. Head back to the trailhead.', '#101f33', '/', {})}
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <header class="hero slim">
+    <a href="/"><img src="/assets/crest.svg" width="56" height="64" alt="">Charting Ahead Games</a>
+  </header>
+  <main id="main" class="policy lost" tabindex="-1">
+    <h1>Off the trail</h1>
+    <p class="updated">Page not found</p>
+    <span class="lost-sign" aria-hidden="true"></span>
+    <p>There’s no page at this address. It may have moved, or the link may have a typo.</p>
+    <p class="back"><a href="/">Back to the trailhead</a></p>
+    <p class="also"><a href="/#games">See the games</a></p>
+  </main>
+  ${footerFor('/', null)}
+</body>
+</html>
+`;
+}
+// favicon.ico holding PNG pictures (every browser since 2007 reads these): [[size, png], ...]
+function ico(pngs) {
+  const dir = Buffer.alloc(6 + 16 * pngs.length); dir.writeUInt16LE(1, 2); dir.writeUInt16LE(pngs.length, 4);
+  let at = dir.length;
+  pngs.forEach(([s, png], i) => { const e = 6 + 16 * i; dir[e] = dir[e + 1] = s >= 256 ? 0 : s; dir.writeUInt16LE(1, e + 4); dir.writeUInt16LE(32, e + 6); dir.writeUInt32LE(png.length, e + 8); dir.writeUInt32LE(at, e + 12); at += png.length; });
+  return Buffer.concat([dir, ...pngs.map(([, png]) => png)]);
+}
+/* Each game's share picture: its own page's poster at 1200x630, without the header bar, drawn the way the page first opens. */
+async function shareCards(games) {
+  const site = await require('./serve').serve(OUT), b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, reducedMotion: 'reduce' }), p = await ctx.newPage();
+  for (const g of games) {
+    await p.goto(`${site.base}/${g.slug}/`, { waitUntil: 'networkidle' }); await p.evaluate(() => document.fonts.ready);
+    await p.addStyleTag({ content: '.hero.game-bar, .skip { display: none !important; } body { --hero-h: 630px !important; }' }); await p.waitForTimeout(400);
+    await p.screenshot({ path: path.join(OUT, 'assets', 'games', g.slug, 'share.jpg'), type: 'jpeg', quality: 86, clip: { x: 0, y: 0, width: 1200, height: 630 } });
+  }
+  await b.close(); site.close();
 }
 
 (async () => {
@@ -490,7 +565,7 @@ function legalHTML(p) {
   { const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'edges-')); A.setBleed(BLEED_EDGE); A.build(tmp); A.setBleed(0);
     for (const f of EDGE_FILES) fs.copyFileSync(path.join(tmp, f), path.join(as, f.replace('.svg', '-wide.svg'))); fs.rmSync(tmp, { recursive: true, force: true }); }
   studio.fire = { wide: fireAt(...A.wide.fire, 1600, 800), phone: fireAt(...A.tall.fire, 824, 1240) };
-  const parts = { 'hiker.svg': T.hiker(), 'marker.svg': T.marker(A.SUN, A.NIGHT), 'next.svg': T.nextSign(), 'postmark.svg': T.postmark(A.CREAM) };
+  const parts = { 'hiker.svg': T.hiker(), 'marker.svg': T.marker(A.SUN, A.NIGHT), 'next.svg': T.nextSign(), 'postmark.svg': T.postmark(A.CREAM), 'lost-sign.svg': T.lostSign() };
   for (const [k, v] of Object.entries(parts)) L.save(path.join(as, k), v);
   const GRAIN = [['strong', [.96, .92, .82], .2, 4], ['light', [.96, .92, .82], .055, 4], ['dark', [.06, .12, .2], .07, 7]];
   await paint(GRAIN.flatMap(([k, rgb, op, seed]) => [['', 1], ['-mid', GRAIN_MID], ['-lo', GRAIN_LO]].map(([sfx, f]) => ({ svg: grain(rgb, +(op * f).toFixed(4), seed), w: 512, h: 512, type: 'png', alpha: true, out: path.join(as, `grain-${k}${sfx}.png`) }))));
@@ -539,6 +614,22 @@ function legalHTML(p) {
   fs.copyFileSync(path.join(__dirname, 'site.js'), path.join(OUT, 'site.js'));
   for (const f of ['assets/icon.svg', 'assets/icon.png']) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
   save('index.html', homeHTML(studio));
-  for (const p of ['privacy', 'terms', 'cookies', 'refunds']) save(`${p}.html`, legalHTML(p));
+  for (const p of LEGAL) save(`${p}.html`, legalHTML(p));
+  save('404.html', notFoundHTML());
+  // robots.txt and the sitemap: every page with an address on the live site. A new game's page joins it from games.js.
+  const urls = ['/', ...GAMES.filter(g => !g.sample).map(g => `/${g.slug}/`), ...LEGAL.map(p => `/${p}.html`)];
+  save('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `  <url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
+  save('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+  // icons, drawn from icon.svg: favicon.ico (16, 32 and 48, for browsers that can't show an SVG icon) and the 180-pixel iPhone home-screen icon
+  const iconSvg = fs.readFileSync(path.join(ROOT, 'assets', 'icon.svg'), 'utf8'), sized = s => iconSvg.replace(/<svg([^>]*?) width="512" height="512"/, `<svg$1 width="${s}" height="${s}"`);
+  if (sized(1) === iconSvg) throw new Error('icon.svg is no longer drawn 512 square: update the icon step');
+  const tmpI = fs.mkdtempSync(path.join(require('os').tmpdir(), 'icons-'));
+  await paint([16, 32, 48, 180].map(s => ({ svg: sized(s), w: s, h: s, type: 'png', out: path.join(tmpI, `${s}.png`) })));
+  fs.copyFileSync(path.join(tmpI, '180.png'), path.join(OUT, 'apple-touch-icon.png'));
+  fs.writeFileSync(path.join(OUT, 'favicon.ico'), ico([16, 32, 48].map(s => [s, fs.readFileSync(path.join(tmpI, `${s}.png`))])));
+  fs.rmSync(tmpI, { recursive: true, force: true });
+  // share pictures: the studio's (the live one, kept as it is) and one per game
+  fs.copyFileSync(path.join(__dirname, 'share-home.jpg'), path.join(as, 'share.jpg'));
+  await shareCards(GAMES);
   console.log('built trailhead v2' + (SAMPLE ? ' with the SAMPLE game' : '') + ' into ' + OUT);
 })();
